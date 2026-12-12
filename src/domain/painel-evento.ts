@@ -3,9 +3,16 @@
  * dashboard e os itens do calendário. Funções puras: sem Next, sem banco e sem relógio.
  */
 import type { DataISO } from "../lib/tz";
+import { proximosDoConcurso } from "./calendario";
 import type { CorConcurso } from "./cores";
 import type { Status, TipoEvento } from "./enums";
-import { concursoAcompanhado, nomePrazo, type SituacaoPrazo, situacaoPrazo } from "./prazos";
+import {
+  concursoAcompanhado,
+  ehTipoCritico,
+  nomePrazo,
+  type SituacaoPrazo,
+  situacaoPrazo,
+} from "./prazos";
 
 /** Evento cadastrado, com os campos que o formulário de edição precisa. */
 export interface EventoEditavel {
@@ -63,7 +70,7 @@ export interface EventoPainel {
 }
 
 /** Dados mínimos de um prazo ou item de calendário para montar o painel. */
-interface FontePainel {
+export interface FontePainel {
   chave: string;
   tipo: TipoEvento;
   titulo: string | null;
@@ -80,6 +87,68 @@ interface FontePainel {
       })
     | null;
   concurso: ConcursoDoPainel & { validadeOcultaDashboard?: boolean };
+}
+
+/**
+ * Converte um item da contagem regressiva ("Próximas provas", #84) em fonte para
+ * {@link paraPainel} (#138), usando a mesma chave (`evento-<id>`) dos prazos do dashboard.
+ */
+export function contagemParaFonte(c: {
+  concursoId: number;
+  orgao: string;
+  cargo: string;
+  status: Status;
+  cor: CorConcurso;
+  icone: string | null;
+  contagem: {
+    dias: number;
+    evento: Omit<EventoEditavel, "local" | "observacao"> & {
+      local?: string | null;
+      observacao?: string | null;
+      ocultoDashboard?: boolean;
+    };
+  };
+}): FontePainel {
+  const { evento, dias } = c.contagem;
+  return {
+    chave: `evento-${evento.id}`,
+    tipo: evento.tipo,
+    titulo: evento.titulo,
+    data: evento.data,
+    hora: evento.hora,
+    dias,
+    critico: ehTipoCritico(evento.tipo),
+    derivado: false,
+    evento,
+    concurso: {
+      id: c.concursoId,
+      orgao: c.orgao,
+      cargo: c.cargo,
+      status: c.status,
+      cor: c.cor,
+      icone: c.icone,
+    },
+  };
+}
+
+/**
+ * Itens do painel no dashboard (#100, #138): os prazos listados em "Próximos prazos" mais as provas
+ * de "Próximas provas" que não estão lá (fora da janela de 30 dias ou ocultas). Uma prova nos dois
+ * cards entra uma vez só, com os dados do prazo (que trazem `oculto` e a situação exibida).
+ */
+export function itensPainelDashboard<
+  P extends FontePainel & { oculto?: boolean; concluido?: boolean },
+>(
+  listados: readonly P[],
+  contagens: readonly Parameters<typeof contagemParaFonte>[0][],
+  hoje: DataISO,
+): EventoPainel[] {
+  const chaves = new Set(listados.map((p) => p.chave));
+  const extras = contagens.map(contagemParaFonte).filter((p) => !chaves.has(p.chave));
+  return [
+    ...listados.map((p) => paraPainel(p, proximosDoConcurso(listados, p, hoje))),
+    ...extras.map((p) => paraPainel(p, proximosDoConcurso<FontePainel>(listados, p, hoje))),
+  ];
 }
 
 const pegarConcurso = ({ id, orgao, cargo, status, cor, icone }: ConcursoDoPainel) => ({

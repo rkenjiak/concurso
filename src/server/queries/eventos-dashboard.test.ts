@@ -50,7 +50,12 @@ describe("listarContagens (#84)", () => {
     const cancelado = await novoConcurso("Cancelado", "CANCELADO");
     const outra = await criarUsuarioTeste(db);
     const deOutro = await novoConcurso("Outro", "INSCRITO", outra);
-    await novoEvento(trf, { tipo: "PROVA_OBJETIVA", data: "2026-11-20" });
+    await novoEvento(trf, {
+      tipo: "PROVA_OBJETIVA",
+      data: "2026-11-20",
+      local: "Campus Norte",
+      observacao: "Caneta preta",
+    });
     await novoEvento(trf, { tipo: "PROVA_DISCURSIVA", data: "2026-12-20" });
     await novoEvento(trf, { tipo: "PROVA_OBJETIVA", data: "2026-11-01" });
     await novoEvento(tj, { tipo: "PROVA_OBJETIVA", data: "2026-11-11" });
@@ -59,11 +64,16 @@ describe("listarContagens (#84)", () => {
     await novoEvento(deOutro, { tipo: "PROVA_OBJETIVA", data: "2026-11-12" }, outra);
 
     const r = await listarContagens(db, U, HOJE);
-    expect(r.map((c) => [c.orgao, c.contagem.dias, c.contagem.destaque])).toEqual([
-      ["TJ", 1, "AMANHA"],
-      ["TRF", 10, "NORMAL"],
+    expect(r.map((c) => [c.orgao, c.status, c.contagem.dias, c.contagem.destaque])).toEqual([
+      ["TJ", "PROVA_AGENDADA", 1, "AMANHA"],
+      ["TRF", "INSCRITO", 10, "NORMAL"],
     ]);
     expect(r[1]?.contagem.rotulo).toBe("Prova objetiva em 10 dias, 20/11/2026");
+    expect(r[1]?.contagem.evento).toMatchObject({
+      local: "Campus Norte",
+      observacao: "Caneta preta",
+      ocultoDashboard: false,
+    });
   });
 });
 

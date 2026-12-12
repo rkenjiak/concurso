@@ -1043,7 +1043,8 @@ Cada item = uma branch `feature/*` a partir de `develop`; cada milestone fecha c
 | **Versão e feedback** → `v2.8.0` | `feature/versao-feedback` (#117, #118) | Versão do app no site, no admin e em `GET /api/versao`; envio de feedback e caixa de entrada no admin com exportação para issues |
 | **Prefetch sob demanda** → `v2.9.0` | `feature/prefetch-sob-demanda` (#124) | Prefetch por intenção nas listas, `refresh()` nas Server Actions e abrir notificação sem refresh extra |
 | **Compartilhamento público** → `v2.10.0` | `feature/compartilhar-concurso` (#129) | Cronograma e linha do tempo públicos somente leitura por link, sem login, com ISR e invalidação imediata |
-| **M7 — Anexos** → `v2.11.0` | `feature/anexos` | RF02 desejável |
+| **Painel em Próximas provas** → `v2.11.0` | `feature/138-painel-proximas-provas` (#138) | Próximas provas do dashboard abrem o painel do evento, sem sair da tela |
+| **M7 — Anexos** → `v2.12.0` | `feature/anexos` | RF02 desejável |
 
 ---
 

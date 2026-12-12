@@ -48,6 +48,14 @@ import { cn } from "@/lib/utils";
 
 /** Atributo dos botões que abrem o painel: devolver o foco ao item depois de "Desfazer". */
 const ATRIBUTO_GATILHO = "data-painel-chave";
+/**
+ * Escopo opcional dos gatilhos (ex.: "Próximas provas" no dashboard, #138): a mesma prova pode ter
+ * um gatilho em cada card, e o foco deve voltar ao card de onde o usuário veio.
+ */
+const ATRIBUTO_LISTA = "data-painel-lista";
+
+const listaDe = (el: Element | null | undefined): string | null =>
+  el?.closest(`[${ATRIBUTO_LISTA}]`)?.getAttribute(ATRIBUTO_LISTA) ?? null;
 
 interface ApiPainel {
   /** Abre o painel do item; `gatilho` recebe o foco de volta ao fechar. */
@@ -77,12 +85,18 @@ interface Aberto {
 
 const seletorGatilho = (chave: string) => `[${ATRIBUTO_GATILHO}="${CSS.escape(chave)}"]`;
 
-/** Gatilho visível do item (a grade e a agenda do calendário renderizam um cada). */
-function gatilhoVisivel(chave: string): HTMLElement | null {
+/**
+ * Gatilho visível do item (a grade e a agenda do calendário renderizam um cada; no dashboard, a
+ * prova pode estar nos dois cards). Prefere um gatilho da `lista` de origem, se houver.
+ */
+function gatilhoVisivel(chave: string, lista: string | null = null): HTMLElement | null {
+  let primeiro: HTMLElement | null = null;
   for (const el of document.querySelectorAll<HTMLElement>(seletorGatilho(chave))) {
-    if (el.getClientRects().length > 0) return el;
+    if (el.getClientRects().length === 0) continue;
+    if (listaDe(el) === lista) return el;
+    primeiro ??= el;
   }
-  return null;
+  return primeiro;
 }
 
 /**
@@ -153,6 +167,8 @@ export function PainelEventoProvider({
   const formularioRef = useRef<ControleSaida>(null);
   const gatilhoRef = useRef<HTMLElement | null>(null);
   const ultimaChaveRef = useRef<string | null>(null);
+  /** Escopo do gatilho que abriu o painel ({@link ATRIBUTO_LISTA}). */
+  const listaRef = useRef<string | null>(null);
   const itensRef = useRef(itens);
   useEffect(() => {
     itensRef.current = itens;
@@ -188,6 +204,7 @@ export function PainelEventoProvider({
     const item = itensRef.current.find((i) => i.chave === chave);
     if (!item) return;
     gatilhoRef.current = gatilho ?? null;
+    listaRef.current = listaDe(gatilho);
     ultimaChaveRef.current = chave;
     setAberto({ chave, ultimo: item, modo: "detalhes" });
   }, []);
@@ -204,6 +221,8 @@ export function PainelEventoProvider({
       // Validade derivada (sem evento cadastrado): não há o que concluir.
       if (!evento) return Promise.resolve(false);
       const atualizado = { ...item, concluido, evento: { ...evento, concluido } };
+      // Pelo painel (sem gatilho), vale o escopo de quem o abriu.
+      const lista = gatilho ? listaDe(gatilho) : listaRef.current;
       return gravarConclusao({
         id: chave,
         concursoId: item.concurso.id,
@@ -215,7 +234,7 @@ export function PainelEventoProvider({
         desfazendo,
         desfazer: async () => {
           if (await alternar(atualizado, false, null, true)) {
-            devolverFoco(() => gatilhoVisivel(chave), raizRef.current);
+            devolverFoco(() => gatilhoVisivel(chave, lista), raizRef.current);
           }
         },
         aoGravar: ({ pendencia: pendenciaNova }) => {
@@ -230,7 +249,10 @@ export function PainelEventoProvider({
           if (pendenciaNova && !abertoRef.current) {
             setAberto((a) => a ?? { chave, ultimo: atualizado, modo: "detalhes" });
             ultimaChaveRef.current = chave;
-            if (gatilho) gatilhoRef.current = gatilho;
+            if (gatilho) {
+              gatilhoRef.current = gatilho;
+              listaRef.current = lista;
+            }
           } else if (gatilho) {
             // A linha some do dashboard: o foco não pode ficar no botão removido.
             devolverFoco(() => (gatilho.isConnected ? null : raizRef.current), null, gatilho);
@@ -284,7 +306,7 @@ export function PainelEventoProvider({
             const alvo =
               g?.isConnected && g.getClientRects().length > 0
                 ? g
-                : ((chave ? gatilhoVisivel(chave) : null) ?? raizRef.current);
+                : ((chave ? gatilhoVisivel(chave, listaRef.current) : null) ?? raizRef.current);
             alvo?.focus();
           }}
         >

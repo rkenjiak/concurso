@@ -51,7 +51,7 @@ test("cadastrar concurso → mudar status → adicionar evento → ver no dashbo
   // área que abre o painel (#100, D6), leva ao detalhe.
   await page.goto("/");
   await expect(
-    page.getByTestId("lista-contagens").getByRole("link", { name: new RegExp(orgao) }),
+    page.getByTestId("lista-contagens").getByRole("button", { name: new RegExp(orgao) }),
   ).toBeVisible();
   const prazo = page
     .getByRole("region", { name: /^Próximos \d+ dias$/ })

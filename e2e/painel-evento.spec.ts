@@ -215,3 +215,44 @@ test("celular: o painel é um drawer inferior com botões de 44 px (#100, D3)", 
     })
     .toBe(true);
 });
+
+test("dashboard: Próximas provas abre o painel (inclusive fora de 30 dias), devolve foco e conclui (#138)", async ({
+  page,
+}) => {
+  const id = unico();
+  const orgao = `Contagem Painel ${id}`;
+  const titulo = `Prova 50d ${id}`;
+  await cadastrarConcurso(page, { orgao, cargo: "Analista", status: "Inscrito" });
+  await adicionarEvento(page, { tipo: "Prova objetiva", titulo, data: emDias(50) });
+
+  await page.goto("/");
+  const botao = page
+    .getByTestId("lista-contagens")
+    .getByRole("button", { name: new RegExp(orgao) });
+  await expect(botao).toHaveAttribute("aria-haspopup", "dialog");
+  await botao.click();
+
+  const painel = page.getByRole("dialog", { name: titulo });
+  await expect(painel).toBeVisible();
+  await expect(painel.getByRole("link", { name: /^Ver no concurso/ })).toHaveAttribute(
+    "href",
+    /aba=eventos&evento=\d+&de=dashboard$/,
+  );
+
+  // Fechar devolve o foco ao item da contagem.
+  await page.keyboard.press("Escape");
+  await expect(painel).toBeHidden();
+  await expect(botao).toBeFocused();
+
+  // Concluir pelo painel remove a prova da contagem, mantém o painel aberto e oferece Desfazer.
+  await botao.click();
+  await expect(painel).toBeVisible();
+  await painel.getByRole("button", { name: "Marcar como concluído" }).click();
+  await expect(painel.getByRole("button", { name: "Reabrir" })).toBeVisible();
+  await expect(avisos(page)).toContainText(`“${titulo}” concluído.`);
+  await expect(botao).toHaveCount(0);
+
+  await avisos(page).getByRole("button", { name: "Desfazer" }).click();
+  await expect(painel.getByRole("button", { name: "Marcar como concluído" })).toBeVisible();
+  await expect(botao).toBeVisible();
+});

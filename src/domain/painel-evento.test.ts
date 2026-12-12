@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { itensCalendario, proximosDoConcurso } from "./calendario";
 import type { CorConcurso } from "./cores";
 import type { Status, TipoEvento } from "./enums";
-import { apareceNoDashboard, paraPainel } from "./painel-evento";
+import { apareceNoDashboard, contagemParaFonte, paraPainel } from "./painel-evento";
 import { proximosPrazos } from "./prazos";
 
 const HOJE = "2026-11-10";
@@ -136,5 +136,53 @@ describe("paraPainel", () => {
       concluido: false,
       oculto: true,
     });
+  });
+
+  it("contagem regressiva fora da janela de 30 dias: mesma chave, campos editáveis e oculto (#138)", () => {
+    const prova = evento(1, "2026-12-30", "PROVA_OBJETIVA", {
+      titulo: "Prova objetiva",
+      ocultoDashboard: true,
+    });
+    const fonte = contagemParaFonte({
+      concursoId: 1,
+      orgao: "Órgão 1",
+      cargo: "Analista",
+      status: "PROVA_AGENDADA",
+      cor: COR,
+      icone: "⚖️",
+      contagem: { dias: 50, evento: prova },
+    });
+    const dados = paraPainel(fonte, []);
+    expect(dados).toEqual({
+      chave: `evento-${prova.id}`,
+      nome: "Prova objetiva",
+      derivado: false,
+      evento: {
+        id: prova.id,
+        tipo: "PROVA_OBJETIVA",
+        titulo: "Prova objetiva",
+        data: "2026-12-30",
+        hora: null,
+        local: "Sala 1",
+        observacao: "Levar documento",
+        concluido: false,
+      },
+      data: "2026-12-30",
+      hora: null,
+      local: "Sala 1",
+      concluido: false,
+      situacao: "CRITICO",
+      oculto: true,
+      concurso: {
+        id: 1,
+        orgao: "Órgão 1",
+        cargo: "Analista",
+        status: "PROVA_AGENDADA",
+        cor: COR,
+        icone: "⚖️",
+      },
+      proximos: [],
+    });
+    expect(JSON.parse(JSON.stringify(dados))).toEqual(dados);
   });
 });

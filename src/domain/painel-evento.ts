@@ -3,6 +3,7 @@
  * dashboard e os itens do calendário. Funções puras: sem Next, sem banco e sem relógio.
  */
 import type { DataISO } from "../lib/tz";
+import { proximosDoConcurso } from "./calendario";
 import type { CorConcurso } from "./cores";
 import type { Status, TipoEvento } from "./enums";
 import {
@@ -128,6 +129,26 @@ export function contagemParaFonte(c: {
       icone: c.icone,
     },
   };
+}
+
+/**
+ * Itens do painel no dashboard (#100, #138): os prazos listados em "Próximos prazos" mais as provas
+ * de "Próximas provas" que não estão lá (fora da janela de 30 dias ou ocultas). Uma prova nos dois
+ * cards entra uma vez só, com os dados do prazo (que trazem `oculto` e a situação exibida).
+ */
+export function itensPainelDashboard<
+  P extends FontePainel & { oculto?: boolean; concluido?: boolean },
+>(
+  listados: readonly P[],
+  contagens: readonly Parameters<typeof contagemParaFonte>[0][],
+  hoje: DataISO,
+): EventoPainel[] {
+  const chaves = new Set(listados.map((p) => p.chave));
+  const extras = contagens.map(contagemParaFonte).filter((p) => !chaves.has(p.chave));
+  return [
+    ...listados.map((p) => paraPainel(p, proximosDoConcurso(listados, p, hoje))),
+    ...extras.map((p) => paraPainel(p, proximosDoConcurso<FontePainel>(listados, p, hoje))),
+  ];
 }
 
 const pegarConcurso = ({ id, orgao, cargo, status, cor, icone }: ConcursoDoPainel) => ({

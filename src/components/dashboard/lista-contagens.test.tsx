@@ -8,7 +8,7 @@ import { PainelEventoProvider } from "@/components/evento/painel-evento";
 import { contagemRegressiva } from "@/domain/contagem";
 import { contagemParaFonte, type EventoPainel, paraPainel } from "@/domain/painel-evento";
 import { proximosPrazos } from "@/domain/prazos";
-import { type ItemContagem, ListaContagens } from "./contagem-prova";
+import { type ItemContagem, ListaContagens } from "./lista-contagens";
 
 const acoes = vi.hoisted(() => ({
   alternarConcluido: vi.fn<
@@ -274,5 +274,65 @@ describe("ListaContagens com PainelEventoProvider (#138)", () => {
 
     expect(document.querySelector('[data-testid="painel-evento"]')).toBeNull();
     expect(document.activeElement).toBe(botao);
+  });
+  it("com a prova nos dois cards, o foco volta à contagem mesmo após a linha sair e voltar", async () => {
+    // happy-dom não faz layout: todo elemento conta como visível.
+    const rects = vi
+      .spyOn(Element.prototype, "getClientRects")
+      .mockReturnValue([new DOMRect(0, 0, 100, 40)] as never);
+    try {
+      const grupos = proximosPrazos([eventoDentro], [concursoBase], HOJE);
+      const prazos = grupos.proximos;
+      const itemContagem = montarContagem(concursoBase, eventoDentro);
+      const itensPainel: EventoPainel[] = prazos.map((p) => paraPainel(p, []));
+      const tela = (visivel: boolean) => (
+        <AvisosProvider>
+          <PainelEventoProvider itens={visivel ? itensPainel : []} origem={{ de: "dashboard" }}>
+            <ListaPrazos prazos={visivel ? prazos : []} />
+            {visivel ? <ListaContagens itens={[itemContagem]} /> : null}
+          </PainelEventoProvider>
+        </AvisosProvider>
+      );
+      const botaoContagem = () =>
+        container.querySelector<HTMLButtonElement>('[data-testid="lista-contagens"] button');
+
+      renderizar(tela(true));
+      const original = botaoContagem();
+      act(() => original?.click());
+      const painel = document.querySelector('[data-testid="painel-evento"]');
+      const concluir = [...(painel?.querySelectorAll("button") ?? [])].find((b) =>
+        b.textContent?.includes("Marcar como concluído"),
+      );
+      await act(async () => {
+        concluir?.click();
+      });
+
+      // Revalidação: a prova sai dos dois cards; "Desfazer" e ela volta (novos nós).
+      renderizar(tela(false));
+      const desfazer = [...document.querySelectorAll("button")].find(
+        (b) => b.textContent === "Desfazer",
+      );
+      await act(async () => {
+        desfazer?.click();
+      });
+      renderizar(tela(true));
+      const novo = botaoContagem();
+      expect(novo).not.toBe(original);
+
+      const fechar = [
+        ...(document.querySelector('[data-testid="painel-evento"]')?.querySelectorAll("button") ??
+          []),
+      ].find((b) => b.textContent === "Fechar" || b.getAttribute("aria-label") === "Fechar");
+      await act(async () => {
+        fechar?.click();
+        await new Promise((r) => setTimeout(r, 50));
+      });
+
+      expect(document.querySelector('[data-testid="painel-evento"]')).toBeNull();
+      // Não a linha de "Próximos prazos", que vem antes no DOM com a mesma chave.
+      expect(document.activeElement).toBe(novo);
+    } finally {
+      rects.mockRestore();
+    }
   });
 });

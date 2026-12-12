@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { itensCalendario, proximosDoConcurso } from "./calendario";
 import type { CorConcurso } from "./cores";
 import type { Status, TipoEvento } from "./enums";
-import { apareceNoDashboard, contagemParaFonte, paraPainel } from "./painel-evento";
+import {
+  apareceNoDashboard,
+  contagemParaFonte,
+  itensPainelDashboard,
+  paraPainel,
+} from "./painel-evento";
 import { proximosPrazos } from "./prazos";
 
 const HOJE = "2026-11-10";
@@ -184,5 +189,57 @@ describe("paraPainel", () => {
       proximos: [],
     });
     expect(JSON.parse(JSON.stringify(dados))).toEqual(dados);
+  });
+});
+
+describe("itensPainelDashboard (#138)", () => {
+  const itemContagem = (
+    c: ReturnType<typeof concurso>,
+    e: ReturnType<typeof evento>,
+    dias: number,
+  ) => ({
+    concursoId: c.id,
+    orgao: c.orgao,
+    cargo: c.cargo,
+    status: c.status,
+    cor: c.cor,
+    icone: c.icone,
+    contagem: { dias, evento: e },
+  });
+
+  it("prazos listados + provas da contagem, sem duplicar chave e com os dados do prazo", () => {
+    const c1 = concurso(1);
+    const c2 = concurso(2);
+    const amanha = evento(1, "2026-11-11", "PROVA_OBJETIVA");
+    const longe = evento(2, "2026-12-30", "PROVA_OBJETIVA");
+    const boleto = evento(2, "2026-11-12");
+    const grupos = proximosPrazos([amanha, longe, boleto], [c1, c2], HOJE);
+    const listados = [...grupos.vencidos, ...grupos.hoje, ...grupos.proximos].map((p) =>
+      p.chave === `evento-${amanha.id}` ? { ...p, oculto: true } : p,
+    );
+
+    const itens = itensPainelDashboard(
+      listados,
+      [itemContagem(c1, { ...amanha, ocultoDashboard: false }, 1), itemContagem(c2, longe, 50)],
+      HOJE,
+    );
+
+    expect(itens.map((i) => i.chave)).toEqual([
+      `evento-${amanha.id}`,
+      `evento-${boleto.id}`,
+      `evento-${longe.id}`,
+    ]);
+    // A versão de `listados` vence: o `oculto` do prazo não é trocado pelo da contagem.
+    expect(itens[0]?.oculto).toBe(true);
+    // Prova fora da janela: próximos do concurso vêm dos prazos listados.
+    expect(itens[2]?.proximos.map((p) => p.chave)).toEqual([`evento-${boleto.id}`]);
+  });
+
+  it("prova oculta fora de `listados` (ocultos escondidos) entra como extra, marcada oculta", () => {
+    const c1 = concurso(1);
+    const prova = evento(1, "2026-11-20", "PROVA_OBJETIVA", { ocultoDashboard: true });
+    const itens = itensPainelDashboard([], [itemContagem(c1, prova, 10)], HOJE);
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toMatchObject({ chave: `evento-${prova.id}`, oculto: true });
   });
 });

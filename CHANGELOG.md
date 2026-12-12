@@ -7,15 +7,21 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-12
+
 ### Alterado
 
-- **Painel do evento em “Próximas provas” do dashboard** (#138): clicar ou tocar num item de
-  **Próximas provas** agora abre o mesmo painel de evento usado em **Próximos prazos** (drawer no
-  celular, diálogo no desktop, com concluir/reabrir, ocultar, editar e “Ver no concurso” com origem
-  `dashboard`), inclusive para provas fora da janela de 30 dias. O `PainelEventoProvider` passa a
-  envolver os dois cards com a mesma chave (`evento-<id>`), mantendo o estado otimista coerente
-  entre as duas listas e a devolução de foco ao fechar; o link “Ver mais N a partir de \<mês\>”
-  continua levando ao calendário.
+- **Painel do evento em “Próximas provas” do dashboard** (#138, PR #139): clicar ou tocar numa
+  prova de **Próximas provas** abre o mesmo painel de **Próximos prazos** (drawer no celular,
+  diálogo no desktop), com concluir/reabrir e “Desfazer”, ocultar, editar e “Ver no concurso”, sem
+  sair do dashboard — inclusive para provas a mais de 30 dias. Uma prova que aparece nos dois cards
+  é atualizada nos dois ao ser concluída, e o foco volta ao item de onde o painel foi aberto. O link
+  “Ver mais N a partir de \<mês\>” continua levando ao calendário.
+- **Dependências atualizadas** (Dependabot, PRs #135, #136 e #137): `next` 16.5.1, `radix-ui`
+  1.8.4, `react-hook-form` 7.93.0, `@hookform/resolvers` 7.0.12, `@modelcontextprotocol/server` e
+  `@modelcontextprotocol/client` 2.5.0, `jose` 6.3.1, `lucide-react` 1.89.0, `sharp` 0.35.6,
+  `shadcn` 4.24.1, `@biomejs/biome` 2.6.10, `@playwright/test` 1.65.2, `@types/node` 24.19.4 e
+  `@types/react` 19.3.3. Sem mudança de comportamento.
 
 ## [2.10.0] - 2026-11-21
 

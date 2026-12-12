@@ -7,6 +7,16 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Alterado
+
+- **Painel do evento em “Próximas provas” do dashboard** (#138): clicar ou tocar num item de
+  **Próximas provas** agora abre o mesmo painel de evento usado em **Próximos prazos** (drawer no
+  celular, diálogo no desktop, com concluir/reabrir, ocultar, editar e “Ver no concurso” com origem
+  `dashboard`), inclusive para provas fora da janela de 30 dias. O `PainelEventoProvider` passa a
+  envolver os dois cards com a mesma chave (`evento-<id>`), mantendo o estado otimista coerente
+  entre as duas listas e a devolução de foco ao fechar; o link “Ver mais N a partir de \<mês\>”
+  continua levando ao calendário.
+
 ## [2.10.0] - 2026-11-21
 
 ### Adicionado

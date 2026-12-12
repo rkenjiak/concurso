@@ -1,6 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
+import { and, eq, inArray } from "drizzle-orm";
 import { mesDaData } from "../src/domain/calendario";
+import { TIPOS_CONTAGEM_PADRAO } from "../src/domain/contagem";
+import { criarDb } from "../src/server/db/client";
+import { evento } from "../src/server/db/schema";
 import { cadastrarConcurso, emDias, regiaoAvisos, unico } from "./utils";
+
+/** Banco do servidor sem auth (projeto `chromium`, ver `playwright.config.ts`). */
+const bancoE2e = () => criarDb({ url: "file:./e2e/.tmp/sem-auth.db", authToken: "" });
 
 /** Cadastra um evento na aba Eventos do concurso aberto. */
 async function adicionarEvento(
@@ -214,4 +221,65 @@ test("celular: o painel é um drawer inferior com botões de 44 px (#100, D3)", 
       return c ? Math.abs(c.x + c.width / 2 - 640) < 2 && c.y > 0 : false;
     })
     .toBe(true);
+});
+
+test("dashboard: Próximas provas abre o painel (inclusive fora de 30 dias), devolve foco e conclui (#138)", async ({
+  page,
+}) => {
+  // O banco é compartilhado entre os specs e o card "Próximas provas" exibe no máximo 6 provas, da
+  // mais próxima para a mais distante. Conclui provas pendentes de specs anteriores para que uma
+  // prova a 50 dias (fora da janela de 30 dias de "Próximos prazos") entre nas 6 primeiras.
+  const { db, client } = bancoE2e();
+  try {
+    await db
+      .update(evento)
+      .set({ concluido: true })
+      .where(and(eq(evento.concluido, false), inArray(evento.tipo, [...TIPOS_CONTAGEM_PADRAO])));
+  } finally {
+    client.close();
+  }
+
+  const id = unico();
+  const orgao = `Contagem Painel ${id}`;
+  const titulo = `Prova 50d ${id}`;
+  await cadastrarConcurso(page, { orgao, cargo: "Analista", status: "Inscrito" });
+  await adicionarEvento(page, { tipo: "Prova objetiva", titulo, data: emDias(50) });
+
+  await page.goto("/");
+  const itemContagem = page.getByTestId("lista-contagens").locator("li", { hasText: orgao });
+  const botao = page
+    .getByTestId("lista-contagens")
+    .getByRole("button", { name: new RegExp(orgao) });
+  await expect(botao).toHaveAttribute("aria-haspopup", "dialog");
+  await botao.click();
+
+  const painel = page.getByRole("dialog", { name: titulo });
+  await expect(painel).toBeVisible();
+  await expect(painel.getByRole("link", { name: /^Ver no concurso/ })).toHaveAttribute(
+    "href",
+    /aba=eventos&evento=\d+&de=dashboard$/,
+  );
+
+  // Fechar devolve o foco ao item da contagem.
+  await page.keyboard.press("Escape");
+  await expect(painel).toBeHidden();
+  await expect(botao).toBeFocused();
+
+  // Concluir pelo painel remove a prova da contagem, mantém o painel aberto e oferece Desfazer.
+  // Com o diálogo modal aberto, o fundo fica com aria-hidden="true", então checamos o DOM por CSS.
+  await botao.click();
+  await expect(painel).toBeVisible();
+  await painel.getByRole("button", { name: "Marcar como concluído" }).click();
+  await expect(painel.getByRole("button", { name: "Reabrir" })).toBeVisible();
+  await expect(avisos(page)).toContainText(`“${titulo}” concluído.`);
+  await expect(itemContagem).toHaveCount(0);
+
+  await avisos(page).getByRole("button", { name: "Desfazer" }).click();
+  await expect(painel.getByRole("button", { name: "Marcar como concluído" })).toBeVisible();
+  await expect(itemContagem).toHaveCount(1);
+
+  await page.keyboard.press("Escape");
+  await expect(painel).toBeHidden();
+  await expect(botao).toBeVisible();
+  await expect(botao).toBeFocused();
 });

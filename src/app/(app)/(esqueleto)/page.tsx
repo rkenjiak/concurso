@@ -4,8 +4,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { BadgeStatus } from "@/components/concurso/badge-status";
-import { ListaContagens } from "@/components/concurso/contagem-prova";
 import { SugestaoStatus } from "@/components/concurso/sugestao-status";
+import { ListaContagens } from "@/components/dashboard/lista-contagens";
 import { ListaPrazos } from "@/components/dashboard/lista-prazos";
 import { PainelEventoProvider } from "@/components/evento/painel-evento";
 import { CabecalhoPagina } from "@/components/layout/cabecalho-pagina";
@@ -18,9 +18,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { mesDaData, proximosDoConcurso } from "@/domain/calendario";
+import { mesDaData } from "@/domain/calendario";
 import { hrefCalendario } from "@/domain/navegacao-calendario";
-import { paraPainel } from "@/domain/painel-evento";
+import { itensPainelDashboard } from "@/domain/painel-evento";
 import { JANELA_PADRAO_DIAS, semOcultos, totalPrazos } from "@/domain/prazos";
 import { ehAtivo } from "@/domain/status";
 import { formatarData, formatarMes } from "@/lib/format";
@@ -84,9 +84,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const { porStatus, totalConcursos, ocultos } = dashboard;
   const prazos = mostrarOcultos ? dashboard.prazos : semOcultos(dashboard.prazos);
   const totalExibidos = totalPrazos(prazos);
-  // Dados do painel do evento (#100): os prazos exibidos, com os próximos do mesmo concurso.
+  const contagensVisiveis = contagens.slice(0, MAX_CONTAGENS);
+  // Dados do painel do evento (#100, #138): os prazos exibidos mais as provas da contagem.
   const listados = [...prazos.vencidos, ...prazos.hoje, ...prazos.proximos];
-  const itensPainel = listados.map((p) => paraPainel(p, proximosDoConcurso(listados, p, hoje)));
+  const itensPainel = itensPainelDashboard(listados, contagensVisiveis, hoje);
+  // A linha só exibe o básico; o resto do evento vai ao cliente uma vez, em `itensPainel`.
+  const itensContagem = contagensVisiveis.map(({ contagem, ...c }) => {
+    const { id, tipo, titulo, data, hora, concluido } = contagem.evento;
+    return {
+      concursoId: c.concursoId,
+      orgao: c.orgao,
+      cargo: c.cargo,
+      cor: c.cor,
+      icone: c.icone,
+      contagem: { ...contagem, evento: { id, tipo, titulo, data, hora, concluido } },
+    };
+  });
   // Primeira prova fora da lista (a 7ª): o "Ver mais" abre o calendário no mês dela (#100, D13).
   const proximaOculta = contagens[MAX_CONTAGENS];
   const mesVerMais = proximaOculta ? mesDaData(proximaOculta.contagem.evento.data) : null;
@@ -162,7 +175,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         </Card>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <PainelEventoProvider
+        itens={itensPainel}
+        origem={{ de: "dashboard" }}
+        className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+      >
         <Card>
           <CardHeader>
             {/* Sem sino próprio (#78): o ponto de entrada é o global (sino na lateral no desktop,
@@ -189,58 +206,52 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               </CardAction>
             ) : null}
           </CardHeader>
-          <CardContent>
-            <PainelEventoProvider
-              itens={itensPainel}
-              origem={{ de: "dashboard" }}
-              className="space-y-6"
-            >
-              {totalExibidos === 0 ? (
-                <div className="space-y-2 py-6 text-center">
-                  <CalendarCheck className="mx-auto size-8 text-muted-foreground" aria-hidden />
-                  {ocultos > 0 ? (
-                    <>
-                      <p className="font-medium">Todos os prazos estão ocultos</p>
-                      <p className="text-muted-foreground text-sm">
-                        Use “Mostrar ocultos” para vê-los e reexibir os que voltarem a interessar.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="font-medium">
-                        Nenhum prazo nos próximos {JANELA_PADRAO_DIAS} dias
-                      </p>
-                      <p className="text-muted-foreground text-sm">
-                        Adicione eventos na aba “Eventos” de cada concurso para acompanhá-los aqui.
-                      </p>
-                    </>
-                  )}
-                </div>
-              ) : (
-                <>
-                  {prazos.vencidos.length > 0 ? (
-                    <Grupo
-                      titulo="Vencidos"
-                      descricao="Prazos críticos não marcados como concluídos"
-                      vazio=""
-                      quantidade={prazos.vencidos.length}
-                    >
-                      <ListaPrazos prazos={prazos.vencidos} />
-                    </Grupo>
-                  ) : null}
-                  <Grupo titulo="Hoje" vazio="Nada para hoje." quantidade={prazos.hoje.length}>
-                    <ListaPrazos prazos={prazos.hoje} />
-                  </Grupo>
+          <CardContent className="space-y-6">
+            {totalExibidos === 0 ? (
+              <div className="space-y-2 py-6 text-center">
+                <CalendarCheck className="mx-auto size-8 text-muted-foreground" aria-hidden />
+                {ocultos > 0 ? (
+                  <>
+                    <p className="font-medium">Todos os prazos estão ocultos</p>
+                    <p className="text-muted-foreground text-sm">
+                      Use “Mostrar ocultos” para vê-los e reexibir os que voltarem a interessar.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-medium">
+                      Nenhum prazo nos próximos {JANELA_PADRAO_DIAS} dias
+                    </p>
+                    <p className="text-muted-foreground text-sm">
+                      Adicione eventos na aba “Eventos” de cada concurso para acompanhá-los aqui.
+                    </p>
+                  </>
+                )}
+              </div>
+            ) : (
+              <>
+                {prazos.vencidos.length > 0 ? (
                   <Grupo
-                    titulo={`Próximos ${JANELA_PADRAO_DIAS} dias`}
-                    vazio="Nenhum prazo nos próximos dias."
-                    quantidade={prazos.proximos.length}
+                    titulo="Vencidos"
+                    descricao="Prazos críticos não marcados como concluídos"
+                    vazio=""
+                    quantidade={prazos.vencidos.length}
                   >
-                    <ListaPrazos prazos={prazos.proximos} />
+                    <ListaPrazos prazos={prazos.vencidos} />
                   </Grupo>
-                </>
-              )}
-            </PainelEventoProvider>
+                ) : null}
+                <Grupo titulo="Hoje" vazio="Nada para hoje." quantidade={prazos.hoje.length}>
+                  <ListaPrazos prazos={prazos.hoje} />
+                </Grupo>
+                <Grupo
+                  titulo={`Próximos ${JANELA_PADRAO_DIAS} dias`}
+                  vazio="Nenhum prazo nos próximos dias."
+                  quantidade={prazos.proximos.length}
+                >
+                  <ListaPrazos prazos={prazos.proximos} />
+                </Grupo>
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -255,7 +266,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">
-                <ListaContagens itens={contagens.slice(0, MAX_CONTAGENS)} />
+                <ListaContagens itens={itensContagem} />
                 {mesVerMais ? (
                   <p className="text-xs">
                     <Link
@@ -295,7 +306,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             </CardContent>
           </Card>
         </div>
-      </div>
+      </PainelEventoProvider>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   TIPOS_CONTAGEM_PADRAO,
 } from "@/domain/contagem";
 import { type CorConcurso, corDoConcurso } from "@/domain/cores";
+import type { Status } from "@/domain/enums";
 import { STATUS_TERMINAIS } from "@/domain/status";
 import type { DataISO } from "@/lib/tz";
 import type { Db } from "../db/client";
@@ -18,13 +19,19 @@ export interface EventoDaContagem {
   titulo: string | null;
   data: DataISO;
   hora: string | null;
+  local: string | null;
+  /** Para editar o evento pelo painel (#138). */
+  observacao: string | null;
   concluido: boolean;
+  /** Oculto do dashboard (#44, #138). */
+  ocultoDashboard: boolean;
 }
 
 export interface ConcursoComContagem {
   concursoId: number;
   orgao: string;
   cargo: string;
+  status: Status;
   cor: CorConcurso;
   icone: string | null;
   contagem: Contagem<EventoDaContagem>;
@@ -49,7 +56,10 @@ export async function listarContagens(
       titulo: evento.titulo,
       data: evento.data,
       hora: evento.hora,
+      local: evento.local,
+      observacao: evento.observacao,
       concluido: evento.concluido,
+      ocultoDashboard: evento.ocultoDashboard,
     })
     .from(evento)
     .innerJoin(concurso, eq(evento.concursoId, concurso.id))
@@ -74,14 +84,19 @@ export async function listarContagens(
     if (!c) continue;
     const contagem = contagemRegressiva(
       c.status,
-      eventos.map(({ id, tipo, titulo, data, hora, concluido }) => ({
-        id,
-        tipo,
-        titulo,
-        data,
-        hora,
-        concluido,
-      })),
+      eventos.map(
+        ({ id, tipo, titulo, data, hora, local, observacao, concluido, ocultoDashboard }) => ({
+          id,
+          tipo,
+          titulo,
+          data,
+          hora,
+          local,
+          observacao,
+          concluido,
+          ocultoDashboard,
+        }),
+      ),
       hoje,
     );
     if (!contagem) continue;
@@ -89,6 +104,7 @@ export async function listarContagens(
       concursoId,
       orgao: c.orgao,
       cargo: c.cargo,
+      status: c.status,
       cor: corDoConcurso({ id: concursoId, cor: c.corEscolhida }),
       icone: c.icone,
       contagem,

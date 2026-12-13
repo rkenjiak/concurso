@@ -39,4 +39,20 @@ describe("Markdown", () => {
     expect(saida).toContain('href="https://exemplo.com"');
     expect(saida).toContain('rel="noopener noreferrer"');
   });
+
+  it("com quebrasSimples, preserva quebras únicas com <br> junto de autolinks GFM", () => {
+    const saida = renderToStaticMarkup(
+      <Markdown quebrasSimples>{"Linha 1\nVeja https://banca.org/edital\nLinha 3"}</Markdown>,
+    );
+    expect(saida).toMatch(/Linha 1<br\/>\s*Veja /);
+    expect(saida).toContain('href="https://banca.org/edital"');
+    expect(saida).toContain('target="_blank"');
+    expect(saida).toContain('rel="noopener noreferrer"');
+    expect(saida).toMatch(/<\/a><br\/>\s*Linha 3/);
+  });
+
+  it("sem quebrasSimples, mantém o comportamento CommonMark padrão", () => {
+    const saida = html("Linha 1\nLinha 2");
+    expect(saida).not.toContain("<br");
+  });
 });

@@ -30,7 +30,12 @@ const evento = (
   concursoId: number,
   data: string,
   tipo: TipoEvento = "VENCIMENTO_BOLETO",
-  extra: Partial<{ concluido: boolean; ocultoDashboard: boolean; titulo: string }> = {},
+  extra: Partial<{
+    concluido: boolean;
+    ocultoDashboard: boolean;
+    titulo: string;
+    localTipo: "ENDERECO" | "LINK" | null;
+  }> = {},
 ) => ({
   id: proximoId++,
   concursoId,
@@ -39,6 +44,7 @@ const evento = (
   data,
   hora: null,
   local: "Sala 1",
+  localTipo: extra.localTipo ?? null,
   observacao: "Levar documento",
   concluido: extra.concluido ?? false,
   ocultoDashboard: extra.ocultoDashboard ?? false,
@@ -77,12 +83,14 @@ describe("paraPainel", () => {
         data: "2026-11-12",
         hora: null,
         local: "Sala 1",
+        localTipo: null,
         observacao: "Levar documento",
         concluido: false,
       },
       data: "2026-11-12",
       hora: null,
       local: "Sala 1",
+      localTipo: null,
       concluido: false,
       situacao: "URGENTE",
       oculto: false,
@@ -138,6 +146,7 @@ describe("paraPainel", () => {
       derivado: true,
       evento: null,
       local: null,
+      localTipo: null,
       concluido: false,
       oculto: true,
     });
@@ -147,6 +156,7 @@ describe("paraPainel", () => {
     const prova = evento(1, "2026-12-30", "PROVA_OBJETIVA", {
       titulo: "Prova objetiva",
       ocultoDashboard: true,
+      localTipo: "ENDERECO",
     });
     const fonte = contagemParaFonte({
       concursoId: 1,
@@ -169,12 +179,14 @@ describe("paraPainel", () => {
         data: "2026-12-30",
         hora: null,
         local: "Sala 1",
+        localTipo: "ENDERECO",
         observacao: "Levar documento",
         concluido: false,
       },
       data: "2026-12-30",
       hora: null,
       local: "Sala 1",
+      localTipo: "ENDERECO",
       concluido: false,
       situacao: "CRITICO",
       oculto: true,

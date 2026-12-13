@@ -13,6 +13,7 @@ import {
   TIPO_EVENTO,
   TIPO_FEEDBACK,
   TIPO_LINK,
+  TIPO_LOCAL,
   UF,
 } from "./enums";
 import {
@@ -31,6 +32,7 @@ import {
   ROTULO_TIPO_EVENTO,
   ROTULO_TIPO_FEEDBACK,
   ROTULO_TIPO_LINK,
+  ROTULO_TIPO_LOCAL,
   ROTULO_UF,
 } from "./labels";
 
@@ -41,6 +43,7 @@ const pares: [string, readonly string[], Readonly<Record<string, string>>][] = [
   ["Escolaridade", ESCOLARIDADE, ROTULO_ESCOLARIDADE],
   ["TipoLink", TIPO_LINK, ROTULO_TIPO_LINK],
   ["TipoEvento", TIPO_EVENTO, ROTULO_TIPO_EVENTO],
+  ["TipoLocal", TIPO_LOCAL, ROTULO_TIPO_LOCAL],
   ["Fase", FASE, ROTULO_FASE],
   ["SituacaoFase", SITUACAO_FASE, ROTULO_SITUACAO_FASE],
   ["UF", UF, ROTULO_UF],

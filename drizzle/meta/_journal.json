@@ -71,6 +71,13 @@
       "when": 1795298479223,
       "tag": "0009_compartilhamento",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797130311876,
+      "tag": "0010_local_tipo_evento",
+      "breakpoints": true
     }
   ]
 }

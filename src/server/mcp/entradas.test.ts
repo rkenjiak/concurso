@@ -48,7 +48,7 @@ describe("valoresConcurso", () => {
 });
 
 describe("valoresEvento e valoresResultado", () => {
-  it("converte hora nula e decimais", () => {
+  it("converte hora nula, localTipo e decimais", () => {
     expect(
       valoresEvento(
         {
@@ -57,12 +57,28 @@ describe("valoresEvento e valoresResultado", () => {
           data: "",
           hora: "10:00",
           local: "",
+          localTipo: "ENDERECO",
           observacao: "",
           concluido: false,
         },
-        { data: "2027-01-02", hora: null, concluido: null },
+        { data: "2027-01-02", hora: null, localTipo: null, concluido: null },
       ),
-    ).toMatchObject({ data: "2027-01-02", hora: "", concluido: false });
+    ).toMatchObject({ data: "2027-01-02", hora: "", localTipo: "", concluido: false });
+    expect(
+      valoresEvento(
+        {
+          tipo: "OUTRO",
+          titulo: "",
+          data: "",
+          hora: "",
+          local: "",
+          localTipo: "",
+          observacao: "",
+          concluido: false,
+        },
+        { local: "https://banca.org.br", localTipo: "LINK" },
+      ),
+    ).toMatchObject({ local: "https://banca.org.br", localTipo: "LINK" });
     expect(
       valoresResultado(VALORES_INICIAIS_RESULTADO_FASE, { nota: 72.5, classificacaoGeral: 3 }),
     ).toMatchObject({ nota: "72,5", classificacaoGeral: "3" });

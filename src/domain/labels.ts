@@ -16,6 +16,7 @@ import type {
   TipoEvento,
   TipoFeedback,
   TipoLink,
+  TipoLocal,
   Uf,
 } from "./enums";
 
@@ -100,6 +101,11 @@ export const ROTULO_TIPO_EVENTO: Readonly<Record<TipoEvento, string>> = {
   POSSE: "Posse",
   VALIDADE: "Validade do concurso",
   OUTRO: "Outro",
+};
+
+export const ROTULO_TIPO_LOCAL: Readonly<Record<TipoLocal, string>> = {
+  ENDERECO: "Endereço",
+  LINK: "Link",
 };
 
 export const ROTULO_FASE: Readonly<Record<Fase, string>> = {

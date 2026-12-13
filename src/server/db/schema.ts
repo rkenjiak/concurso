@@ -23,6 +23,7 @@ import {
   TIPO_EVENTO,
   TIPO_FEEDBACK,
   TIPO_LINK,
+  TIPO_LOCAL,
 } from "../../domain/enums";
 import { REGRAS_PENDENCIA } from "../../domain/sugestao-status";
 
@@ -223,6 +224,8 @@ export const evento = sqliteTable(
     data: text("data").notNull(),
     hora: text("hora"),
     local: text("local"),
+    /** Tipo explícito de `local` (#142): `ENDERECO` (Maps), `LINK` (URL) ou `null` (legado/texto). */
+    localTipo: text("local_tipo", { enum: TIPO_LOCAL }),
     observacao: text("observacao"),
     concluido: integer("concluido", { mode: "boolean" }).notNull().default(false),
     concluidoEm: integer("concluido_em", { mode: "timestamp_ms" }),

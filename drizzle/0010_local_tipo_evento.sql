@@ -1,0 +1,1 @@
+ALTER TABLE `evento` ADD `local_tipo` text;

@@ -108,8 +108,21 @@ try {
       ]);
 
       await tx.insert(evento).values([
-        { concursoId: trf.id, tipo: "VENCIMENTO_BOLETO", data: emDias(2) },
-        { concursoId: trf.id, tipo: "PROVA_OBJETIVA", data: emDias(20), hora: "13:00" },
+        {
+          concursoId: trf.id,
+          tipo: "VENCIMENTO_BOLETO",
+          data: emDias(2),
+          local: "https://example.com/boleto",
+          localTipo: "LINK",
+        },
+        {
+          concursoId: trf.id,
+          tipo: "PROVA_OBJETIVA",
+          data: emDias(20),
+          hora: "13:00",
+          local: "Av. Paulista, 1000 — São Paulo, SP",
+          localTipo: "ENDERECO",
+        },
       ]);
 
       const tagsCriadas = await tx

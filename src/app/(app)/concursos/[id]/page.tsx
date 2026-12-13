@@ -225,13 +225,14 @@ export default async function ConcursoPage({ params, searchParams }: PageProps<"
               <EventosConcurso
                 concursoId={c.id}
                 eventos={eventos.map(
-                  ({ id, tipo, titulo, data, hora, local, observacao, concluido }) => ({
+                  ({ id, tipo, titulo, data, hora, local, localTipo, observacao, concluido }) => ({
                     id,
                     tipo,
                     titulo,
                     data,
                     hora,
                     local,
+                    localTipo,
                     observacao,
                     concluido,
                   }),

@@ -57,6 +57,7 @@ export async function gerarIcsDoUsuario(
         data: evento.data,
         hora: evento.hora,
         local: evento.local,
+        localTipo: evento.localTipo,
         observacao: evento.observacao,
         concluido: evento.concluido,
         updatedAt: evento.updatedAt,

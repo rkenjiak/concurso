@@ -1,7 +1,7 @@
 /** Leituras do dashboard (RF06), restritas aos concursos do usuário (#49). */
 import { and, asc, count, eq, inArray, lte, or } from "drizzle-orm";
 import { type CorConcurso, corDoConcurso } from "@/domain/cores";
-import { STATUS, type Status } from "@/domain/enums";
+import { STATUS, type Status, type TipoLocal } from "@/domain/enums";
 import {
   contarOcultos,
   type GruposPrazos,
@@ -40,6 +40,7 @@ export interface EventoDoPrazo {
   data: DataISO;
   hora: string | null;
   local: string | null;
+  localTipo: TipoLocal | null;
   /** Para editar o evento pelo painel (#100). */
   observacao: string | null;
   concluido: boolean;
@@ -131,6 +132,7 @@ export const COLUNAS_EVENTO_PRAZO = {
   data: evento.data,
   hora: evento.hora,
   local: evento.local,
+  localTipo: evento.localTipo,
   observacao: evento.observacao,
   concluido: evento.concluido,
   ocultoDashboard: evento.ocultoDashboard,

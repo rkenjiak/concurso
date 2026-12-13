@@ -67,6 +67,10 @@ export const TIPO_EVENTO = [
 ] as const;
 export type TipoEvento = (typeof TIPO_EVENTO)[number];
 
+/** Tipo explícito do campo `evento.local` (#142); `null` no banco = dado legado/texto simples. */
+export const TIPO_LOCAL = ["ENDERECO", "LINK"] as const;
+export type TipoLocal = (typeof TIPO_LOCAL)[number];
+
 export const FASE = [
   "OBJETIVA",
   "DISCURSIVA",

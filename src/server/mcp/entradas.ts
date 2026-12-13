@@ -14,6 +14,7 @@ import {
   STATUS,
   TIPO_EVENTO,
   TIPO_LINK,
+  TIPO_LOCAL,
   UF,
 } from "@/domain/enums";
 import { centavosParaEntrada, notaParaEntrada } from "@/lib/format";
@@ -131,7 +132,17 @@ const camposEvento = {
     .max(LIMITES_MCP.curto)
     .describe("Data AAAA-MM-DD (horário de Brasília). Para períodos, a data final."),
   hora: textoOpc("Hora HH:mm (horário de Brasília), se houver.", LIMITES_MCP.curto),
-  local: textoOpc("Local ou endereço eletrônico.", 200),
+  local: textoOpc(
+    "Local do evento: endereço físico (até 200 caracteres) ou URL http(s) (até 2000 caracteres).",
+    2000,
+  ),
+  localTipo: z
+    .enum(TIPO_LOCAL)
+    .nullish()
+    .describe(
+      "Tipo explícito do local: ENDERECO (endereço físico, com atalho para Google Maps) ou LINK " +
+        "(URL http:// ou https:// clicável). Omita ou use null para texto simples sem tipo.",
+    ),
   observacao: textoOpc("Observação (ex.: 'período: 10/03 a 08/04', item do edital).", 1000),
   concluido: z.boolean().optional().describe("Se o evento já aconteceu/foi cumprido."),
 };
@@ -245,6 +256,7 @@ const CONVERSORES_EVENTO: Partial<Record<keyof EventoFormValores, Conversor>> = 
   data: texto,
   hora: texto,
   local: texto,
+  localTipo: enumOpc,
   observacao: texto,
   concluido: booleano,
 };

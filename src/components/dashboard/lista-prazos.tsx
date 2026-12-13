@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, Circle, Clock, EyeOff, MapPin } from "lucide-react";
+import { AlertTriangle, Check, Circle, Clock, EyeOff, Link2, MapPin } from "lucide-react";
 import { MarcadorConcurso } from "@/components/concurso/marcador-concurso";
 import { BadgeSituacao } from "@/components/evento/badge-situacao";
 import { NomeEvento } from "@/components/evento/nome-evento";
@@ -120,7 +120,11 @@ export function ListaPrazos({ prazos }: { prazos: readonly PrazoDashboard[] }) {
                     ) : null}
                     {p.evento?.local ? (
                       <span className="inline-flex min-w-0 items-center gap-1">
-                        <MapPin className="size-3 shrink-0" aria-hidden />
+                        {p.evento.localTipo === "LINK" ? (
+                          <Link2 className="size-3 shrink-0" aria-hidden />
+                        ) : (
+                          <MapPin className="size-3 shrink-0" aria-hidden />
+                        )}
                         <span className="truncate">{p.evento.local}</span>
                       </span>
                     ) : null}

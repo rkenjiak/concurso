@@ -13,7 +13,7 @@
  *   terminadas em CRLF.
  */
 import { type DataISO, ehDataISO, instanteSP, somarDias } from "../lib/tz";
-import type { TipoEvento } from "./enums";
+import type { TipoEvento, TipoLocal } from "./enums";
 import { ROTULO_TIPO_EVENTO } from "./labels";
 import type { ConcursoNotificavel, RegrasNotificacao } from "./notificacoes";
 import { concursoAcompanhado, type EventoPrazo, ehTipoCritico, nomePrazo } from "./prazos";
@@ -184,6 +184,7 @@ export function gerarIcs(calendario: CalendarioIcs, agora: Date): string {
 /** Evento do app com os campos usados no calendário. */
 export interface EventoCalendario extends EventoPrazo {
   local?: string | null;
+  localTipo?: TipoLocal | null;
   observacao?: string | null;
   updatedAt?: Date | null;
 }
@@ -263,15 +264,20 @@ export function eventosDoCalendario<E extends EventoCalendario, C extends Concur
     const c = incluidos.get(e.concursoId);
     if (!c || !ehDataISO(e.data) || (e.concluido && !opcoes.incluirConcluidos)) continue;
     const nome = nomePrazo(e);
+    const localEndereco = e.local && e.localTipo === "ENDERECO" ? e.local : null;
+    const localLink = e.local && e.localTipo === "LINK" ? e.local : null;
+    const localLegado = e.local && !e.localTipo ? e.local : null;
     saida.push({
       uid: `evento-${e.id}@${host}`,
       data: e.data,
       hora: e.hora,
       resumo: resumo(c, nome, e.concluido),
-      local: e.local ?? null,
+      local: localEndereco,
       descricao: descricao([
         nome !== ROTULO_TIPO_EVENTO[e.tipo] && `Tipo: ${ROTULO_TIPO_EVENTO[e.tipo]}`,
         `Concurso: ${nomeConcurso(c)}`,
+        localLink && `Link: ${localLink}`,
+        localLegado && `Local: ${localLegado}`,
         e.observacao,
         e.concluido && "Concluído.",
         `Abrir no app: ${linkConcurso(c)}`,

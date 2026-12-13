@@ -5,7 +5,7 @@
 import type { DataISO } from "../lib/tz";
 import { proximosDoConcurso } from "./calendario";
 import type { CorConcurso } from "./cores";
-import type { Status, TipoEvento } from "./enums";
+import type { Status, TipoEvento, TipoLocal } from "./enums";
 import {
   concursoAcompanhado,
   ehTipoCritico,
@@ -22,6 +22,7 @@ export interface EventoEditavel {
   data: DataISO;
   hora: string | null;
   local: string | null;
+  localTipo: TipoLocal | null;
   observacao: string | null;
   concluido: boolean;
 }
@@ -54,6 +55,7 @@ export interface EventoPainel {
   data: DataISO;
   hora: string | null;
   local: string | null;
+  localTipo: TipoLocal | null;
   concluido: boolean;
   /**
    * Situação do badge **sem** considerar a conclusão (a UI mostra "Concluído" quando o evento está
@@ -80,8 +82,9 @@ export interface FontePainel {
   critico: boolean;
   derivado: boolean;
   evento:
-    | (Omit<EventoEditavel, "local" | "observacao"> & {
+    | (Omit<EventoEditavel, "local" | "localTipo" | "observacao"> & {
         local?: string | null;
+        localTipo?: TipoLocal | null;
         observacao?: string | null;
         ocultoDashboard?: boolean;
       })
@@ -102,8 +105,9 @@ export function contagemParaFonte(c: {
   icone: string | null;
   contagem: {
     dias: number;
-    evento: Omit<EventoEditavel, "local" | "observacao"> & {
+    evento: Omit<EventoEditavel, "local" | "localTipo" | "observacao"> & {
       local?: string | null;
+      localTipo?: TipoLocal | null;
       observacao?: string | null;
       ocultoDashboard?: boolean;
     };
@@ -217,6 +221,7 @@ export function paraPainel(
           data: p.evento.data,
           hora: p.evento.hora,
           local: p.evento.local ?? null,
+          localTipo: p.evento.localTipo ?? null,
           observacao: p.evento.observacao ?? null,
           concluido,
         }
@@ -224,6 +229,7 @@ export function paraPainel(
     data: p.data,
     hora: p.hora,
     local: p.evento?.local ?? null,
+    localTipo: p.evento?.localTipo ?? null,
     concluido,
     situacao: situacaoPrazo({ tipo: p.tipo, dias: p.dias, status: p.concurso.status }),
     oculto: p.oculto ?? (aparece ? ocultoPreferencia : null),

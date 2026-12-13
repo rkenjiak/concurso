@@ -79,6 +79,7 @@ describe("eventos", () => {
       data: "2026-11-10",
       hora: "13:00",
       local: "Escola X",
+      localTipo: "ENDERECO",
       observacao: "Levar caneta preta",
       concluido: true,
       concluidoEm: T1,
@@ -93,11 +94,16 @@ describe("eventos", () => {
     const id = await criarEvento(db, U, concursoId, dados({ concluido: true }), T1);
     await atualizarEvento(db, U, concursoId, id, dados({ concluido: true, local: "Sala 2" }), T2);
     let [e] = await listarEventos(db, concursoId);
-    expect(e).toMatchObject({ local: "Sala 2", concluido: true, concluidoEm: T1 });
+    expect(e).toMatchObject({
+      local: "Sala 2",
+      localTipo: "ENDERECO",
+      concluido: true,
+      concluidoEm: T1,
+    });
 
     await atualizarEvento(db, U, concursoId, id, dados({ concluido: false }), T2);
     [e] = await listarEventos(db, concursoId);
-    expect(e).toMatchObject({ concluido: false, concluidoEm: null, local: null });
+    expect(e).toMatchObject({ concluido: false, concluidoEm: null, local: null, localTipo: null });
 
     await atualizarEvento(db, U, concursoId, id, dados({ concluido: true }), T2);
     [e] = await listarEventos(db, concursoId);
@@ -151,9 +157,67 @@ describe("eventoSchema", () => {
       data: "2026-11-10",
       hora: null,
       local: null,
+      localTipo: null,
       observacao: null,
       concluido: false,
     });
+  });
+
+  it("valida local como LINK (aceita http/https e rejeita javascript: e inválidos)", () => {
+    expect(dados({ local: "https://banca.org.br/inscricao", localTipo: "LINK" })).toMatchObject({
+      local: "https://banca.org.br/inscricao",
+      localTipo: "LINK",
+    });
+    expect(dados({ local: "http://banca.org.br", localTipo: "LINK" })).toMatchObject({
+      local: "http://banca.org.br",
+      localTipo: "LINK",
+    });
+    // URLs acima de 200 caracteres são aceitas até 2000.
+    const urlLonga = `https://banca.org.br/${"a".repeat(250)}`;
+    expect(dados({ local: urlLonga, localTipo: "LINK" }).local).toBe(urlLonga);
+
+    for (const invalida of [
+      "javascript:alert(1)",
+      "JAVASCRIPT:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "ftp://banca.org.br",
+      "www.banca.org.br",
+      "Escola Estadual X",
+      `https://banca.org.br/${"a".repeat(2000)}`,
+    ]) {
+      const r = eventoSchema.safeParse({
+        ...VALORES_INICIAIS_EVENTO,
+        data: "2026-11-10",
+        local: invalida,
+        localTipo: "LINK",
+      });
+      expect(r.success, invalida).toBe(false);
+      expect(r.error?.issues[0]?.path).toEqual(["local"]);
+    }
+  });
+
+  it("valida local como ENDERECO (texto livre até 200 chars) e legado sem tipo", () => {
+    expect(dados({ local: "Av. Paulista, 1000", localTipo: "ENDERECO" })).toMatchObject({
+      local: "Av. Paulista, 1000",
+      localTipo: "ENDERECO",
+    });
+    expect(dados({ local: "Online", localTipo: "" })).toMatchObject({
+      local: "Online",
+      localTipo: null,
+    });
+    // Sem local preenchido, descarta localTipo para não gravar tipo órfão.
+    expect(dados({ local: "   ", localTipo: "LINK" })).toMatchObject({
+      local: null,
+      localTipo: null,
+    });
+    const longo = eventoSchema.safeParse({
+      ...VALORES_INICIAIS_EVENTO,
+      data: "2026-11-10",
+      local: "x".repeat(201),
+      localTipo: "ENDERECO",
+    });
+    expect(longo.success).toBe(false);
+    expect(longo.error?.issues[0]?.path).toEqual(["local"]);
   });
 
   it.each(["", "2026-02-30", "10/11/2026", "2026-1-1"])("rejeita data %j", (data) => {

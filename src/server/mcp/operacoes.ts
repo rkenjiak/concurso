@@ -151,6 +151,7 @@ const fichaEvento = (e: Evento) => ({
   data: e.data,
   hora: e.hora,
   local: e.local,
+  localTipo: e.localTipo,
   observacao: e.observacao,
   concluido: e.concluido,
 });
@@ -258,6 +259,7 @@ const VALORES_EVENTO_VAZIO: EventoFormValores = {
   data: "",
   hora: "",
   local: "",
+  localTipo: "",
   observacao: "",
   concluido: false,
 };
@@ -435,6 +437,7 @@ const valoresDoEvento = (e: Evento): EventoFormValores => ({
   data: e.data,
   hora: e.hora ?? "",
   local: e.local ?? "",
+  localTipo: e.localTipo ?? "",
   observacao: e.observacao ?? "",
   concluido: e.concluido,
 });

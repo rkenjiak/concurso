@@ -1,12 +1,22 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarDays, CalendarPlus, Clock, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarPlus,
+  Clock,
+  Link2,
+  MapPin,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState, useTransition } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useAvisos } from "@/components/avisos/avisos";
 import { classesDestaque, useDestaqueAlvo } from "@/components/evento/destaque";
+import { LocalEvento } from "@/components/evento/local-evento";
 import { NomeEvento } from "@/components/evento/nome-evento";
 import { useConcluirEvento } from "@/components/evento/use-concluir-evento";
 import { useFocoNoErro } from "@/components/formulario/use-foco-no-erro";
@@ -26,8 +36,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { TIPO_EVENTO, type TipoEvento } from "@/domain/enums";
-import { opcoes, ROTULO_TIPO_EVENTO } from "@/domain/labels";
+import { TIPO_EVENTO, type TipoEvento, type TipoLocal } from "@/domain/enums";
+import { opcoes, ROTULO_TIPO_EVENTO, ROTULO_TIPO_LOCAL } from "@/domain/labels";
 import { lerIdEvento } from "@/domain/navegacao-concurso";
 import { nomePrazo } from "@/domain/prazos";
 import { PARAM_EVENTO, urlSemParametro } from "@/lib/aba-concurso";
@@ -41,6 +51,7 @@ import { cn } from "@/lib/utils";
 import { excluirEvento, salvarEvento } from "@/server/actions/eventos";
 import { BotaoConfirmar } from "./botao-confirmar";
 import { ariaCampo, Campo } from "./campo";
+import { Markdown } from "./markdown";
 
 export interface EventoItem {
   id: number;
@@ -49,6 +60,7 @@ export interface EventoItem {
   data: string;
   hora: string | null;
   local: string | null;
+  localTipo: TipoLocal | null;
   observacao: string | null;
   concluido: boolean;
 }
@@ -199,14 +211,20 @@ export function EventosConcurso({ concursoId, eventos }: EventosConcursoProps) {
                       </span>
                     ) : null}
                     {e.local ? (
-                      <span className="inline-flex min-w-0 items-center gap-1">
-                        <MapPin className="size-3.5 shrink-0" aria-hidden />
-                        <span className="truncate">{e.local}</span>
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+                        {e.localTipo === "LINK" ? (
+                          <Link2 className="size-3.5 shrink-0" aria-hidden />
+                        ) : (
+                          <MapPin className="size-3.5 shrink-0" aria-hidden />
+                        )}
+                        <LocalEvento local={e.local} localTipo={e.localTipo} truncar />
                       </span>
                     ) : null}
                   </div>
                   {e.observacao ? (
-                    <p className="whitespace-pre-line text-sm">{e.observacao}</p>
+                    <Markdown quebrasSimples className="space-y-1.5 break-words">
+                      {e.observacao}
+                    </Markdown>
                   ) : null}
                 </div>
                 <div className="flex items-center gap-1">
@@ -297,7 +315,21 @@ export interface FormularioEventoProps {
   ref?: Ref<ControleSaida>;
 }
 
-const CAMPOS = ["tipo", "titulo", "data", "hora", "local", "observacao", "concluido"] as const;
+const CAMPOS = [
+  "tipo",
+  "titulo",
+  "data",
+  "hora",
+  "local",
+  "localTipo",
+  "observacao",
+  "concluido",
+] as const;
+
+const OPCOES_TIPO_LOCAL = [
+  { valor: "ENDERECO", rotulo: ROTULO_TIPO_LOCAL.ENDERECO, icone: MapPin },
+  { valor: "LINK", rotulo: ROTULO_TIPO_LOCAL.LINK, icone: Link2 },
+] as const;
 
 /**
  * Formulário do modal de evento. Ao criar, "Salvar e adicionar outro" (#100, D9) salva, volta
@@ -325,22 +357,32 @@ export function FormularioEvento({
     reset,
     setFocus,
     setError,
+    trigger,
     formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(eventoSchema),
     shouldFocusError: false,
-    defaultValues: evento
+    defaultValues: (evento
       ? {
           tipo: evento.tipo,
           titulo: evento.titulo ?? "",
           data: evento.data,
           hora: evento.hora ?? "",
           local: evento.local ?? "",
+          // Dado legado com local preenchido e sem tipo permanece sem tipo até o usuário escolher.
+          localTipo: evento.localTipo ?? (evento.local ? "" : "ENDERECO"),
           observacao: evento.observacao ?? "",
           concluido: evento.concluido,
         }
-      : VALORES_INICIAIS_EVENTO,
+      : VALORES_INICIAIS_EVENTO) satisfies EventoFormValores,
   });
+  const localTipoAtual = useWatch({ control, name: "localTipo" });
+  const localAtual = useWatch({ control, name: "local" });
+  const ehLink = localTipoAtual === "LINK";
+  const dicaLocal =
+    localTipoAtual === "" && localAtual.trim() !== ""
+      ? "Sem tipo definido (texto simples). Escolha Endereço ou Link para ativar o atalho."
+      : undefined;
   const { formRef, erroGeralRef, focarErro } = useFocoNoErro();
   const protecao = useProtecaoSaida(isDirty && !enviando);
   useImperativeHandle(ref, () => ({ sair: protecao.sair }), [protecao.sair]);
@@ -429,13 +471,63 @@ export function FormularioEvento({
           />
         </Campo>
       </div>
-      <Campo id="evento-local" rotulo="Local" erro={erro("local")}>
+      <div className="grid gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Label htmlFor="evento-local">Local</Label>
+          <Controller
+            control={control}
+            name="localTipo"
+            render={({ field }) => (
+              <fieldset
+                aria-label="Tipo de local"
+                className="m-0 inline-flex border-0 rounded-lg bg-muted p-[3px]"
+              >
+                {OPCOES_TIPO_LOCAL.map(({ valor, rotulo, icone: Icone }) => {
+                  const ativo = field.value === valor;
+                  return (
+                    <button
+                      key={valor}
+                      type="button"
+                      aria-pressed={ativo}
+                      onClick={() => {
+                        field.onChange(valor);
+                        if (errors.local) void trigger("local");
+                      }}
+                      className={cn(
+                        "inline-flex h-7 pointer-coarse:h-9 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-medium text-xs transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                        ativo
+                          ? "bg-background text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <Icone className="size-3.5" aria-hidden />
+                      {rotulo}
+                    </button>
+                  );
+                })}
+              </fieldset>
+            )}
+          />
+        </div>
         <Input
-          {...ariaCampo("evento-local", erro("local"))}
-          placeholder="Ex.: Escola Estadual X — sala 12"
+          {...ariaCampo("evento-local", erro("local") ?? erro("localTipo"), dicaLocal)}
+          type={ehLink ? "url" : "text"}
+          inputMode={ehLink ? "url" : "text"}
+          placeholder={
+            ehLink ? "Ex.: https://banca.org.br/inscricao" : "Ex.: Escola Estadual X — sala 12"
+          }
           {...register("local")}
         />
-      </Campo>
+        {erro("local") || erro("localTipo") ? (
+          <p id="evento-local-erro" role="alert" className="text-destructive text-sm">
+            {erro("local") ?? erro("localTipo")}
+          </p>
+        ) : dicaLocal ? (
+          <p id="evento-local-dica" className="text-muted-foreground text-xs">
+            {dicaLocal}
+          </p>
+        ) : null}
+      </div>
       <Campo id="evento-observacao" rotulo="Observação" erro={erro("observacao")}>
         <Textarea
           {...ariaCampo("evento-observacao", erro("observacao"))}

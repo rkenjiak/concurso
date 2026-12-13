@@ -7,7 +7,7 @@ import {
   TIPOS_CONTAGEM_PADRAO,
 } from "@/domain/contagem";
 import { type CorConcurso, corDoConcurso } from "@/domain/cores";
-import type { Status } from "@/domain/enums";
+import type { Status, TipoLocal } from "@/domain/enums";
 import { STATUS_TERMINAIS } from "@/domain/status";
 import type { DataISO } from "@/lib/tz";
 import type { Db } from "../db/client";
@@ -20,6 +20,7 @@ export interface EventoDaContagem {
   data: DataISO;
   hora: string | null;
   local: string | null;
+  localTipo: TipoLocal | null;
   /** Para editar o evento pelo painel (#138). */
   observacao: string | null;
   concluido: boolean;
@@ -57,6 +58,7 @@ export async function listarContagens(
       data: evento.data,
       hora: evento.hora,
       local: evento.local,
+      localTipo: evento.localTipo,
       observacao: evento.observacao,
       concluido: evento.concluido,
       ocultoDashboard: evento.ocultoDashboard,
@@ -85,13 +87,25 @@ export async function listarContagens(
     const contagem = contagemRegressiva(
       c.status,
       eventos.map(
-        ({ id, tipo, titulo, data, hora, local, observacao, concluido, ocultoDashboard }) => ({
+        ({
           id,
           tipo,
           titulo,
           data,
           hora,
           local,
+          localTipo,
+          observacao,
+          concluido,
+          ocultoDashboard,
+        }) => ({
+          id,
+          tipo,
+          titulo,
+          data,
+          hora,
+          local,
+          localTipo,
           observacao,
           concluido,
           ocultoDashboard,

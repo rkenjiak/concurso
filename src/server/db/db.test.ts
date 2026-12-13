@@ -119,6 +119,42 @@ describe("migrações", () => {
     const resultado = await client.execute("PRAGMA index_info('evento_data_concluido_idx')");
     expect(resultado.rows.map((r) => r.name)).toEqual(["data", "concluido"]);
   });
+
+  it("local_tipo (#142): eventos legados mantêm local_tipo nulo sem inferência", async () => {
+    const pasta = mkdtempSync(join(tmpdir(), "concurso-mig-local-"));
+    try {
+      mkdirSync(join(pasta, "meta"));
+      const diario = JSON.parse(readFileSync(join(PASTA_MIGRACOES, "meta/_journal.json"), "utf8"));
+      const anteriores = diario.entries.filter((e: { idx: number }) => e.idx < 10);
+      for (const e of anteriores) {
+        copyFileSync(join(PASTA_MIGRACOES, `${e.tag}.sql`), join(pasta, `${e.tag}.sql`));
+      }
+      writeFileSync(
+        join(pasta, "meta/_journal.json"),
+        JSON.stringify({ ...diario, entries: anteriores }),
+      );
+      const antigo = criarDb({ url: ":memory:" });
+      await aplicarMigracoes(antigo.db, pasta);
+      await antigo.client.execute(
+        "INSERT INTO concurso (usuario_id, orgao, cargo, status, status_desde) VALUES (1, 'A', 'B', 'PREVISTO', 0)",
+      );
+      await antigo.client.execute(
+        "INSERT INTO evento (concurso_id, tipo, data, local) VALUES (1, 'PROVA_OBJETIVA', '2026-12-01', 'https://banca.org')",
+      );
+      await antigo.client.execute(
+        "INSERT INTO evento (concurso_id, tipo, data, local) VALUES (1, 'OUTRO', '2026-12-02', 'Av. Paulista, 1000')",
+      );
+      await aplicarMigracoes(antigo.db);
+      const linhas = await antigo.db.select().from(evento);
+      expect(linhas.map((l) => [l.local, l.localTipo])).toEqual([
+        ["https://banca.org", null],
+        ["Av. Paulista, 1000", null],
+      ]);
+      antigo.client.close();
+    } finally {
+      rmSync(pasta, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("schema", () => {

@@ -6,6 +6,7 @@ import {
   CircleCheck,
   Clock,
   EyeOff,
+  Link2,
   MapPin,
   Pencil,
   RotateCcw,
@@ -29,6 +30,7 @@ import { MarcadorConcurso } from "@/components/concurso/marcador-concurso";
 import { SugestaoStatus } from "@/components/concurso/sugestao-status";
 import { BotaoOcultarPrazo } from "@/components/dashboard/botao-ocultar-prazo";
 import { BadgeSituacao } from "@/components/evento/badge-situacao";
+import { LocalEvento } from "@/components/evento/local-evento";
 import { NomeEvento } from "@/components/evento/nome-evento";
 import { useConcluirEvento } from "@/components/evento/use-concluir-evento";
 import { Badge } from "@/components/ui/badge";
@@ -401,11 +403,17 @@ function DetalhesPainel({
         ) : null}
         {item.local ? (
           <>
-            <dt>
-              <MapPin className="size-4 text-muted-foreground" aria-hidden />
-              <span className="sr-only">Local</span>
+            <dt className="self-start pt-0.5">
+              {item.localTipo === "LINK" ? (
+                <Link2 className="size-4 text-muted-foreground" aria-hidden />
+              ) : (
+                <MapPin className="size-4 text-muted-foreground" aria-hidden />
+              )}
+              <span className="sr-only">{item.localTipo === "LINK" ? "Link" : "Local"}</span>
             </dt>
-            <dd>{item.local}</dd>
+            <dd className="min-w-0">
+              <LocalEvento local={item.local} localTipo={item.localTipo} />
+            </dd>
           </>
         ) : null}
       </dl>

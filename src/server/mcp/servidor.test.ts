@@ -194,7 +194,10 @@ describe("servidor MCP", () => {
   it("expõe a referência, a ficha como recurso e os prompts", async () => {
     const { id } = await json("cadastrar_concurso", EDITAL);
     const ref = await cliente.readResource({ uri: "concurso://referencia" });
-    expect((ref.contents[0] as { text: string }).text).toContain("`PROVA_OBJETIVA`");
+    const textoRef = (ref.contents[0] as { text: string }).text;
+    expect(textoRef).toContain("`PROVA_OBJETIVA`");
+    expect(textoRef).toContain("`ENDERECO`");
+    expect(textoRef).toContain("`LINK`");
 
     const { resources } = await cliente.listResources();
     expect(resources.map((r) => r.uri)).toContain(`concurso://concursos/${id}`);
@@ -211,6 +214,58 @@ describe("servidor MCP", () => {
       type: "text",
       text: expect.stringContaining('cargo: "Analista"'),
     });
+  });
+
+  it("aceita, expõe no schema e valida localTipo nos eventos (#142)", async () => {
+    const { tools } = await cliente.listTools();
+    const salvar = tools.find((t) => t.name === "salvar_eventos")?.inputSchema as {
+      properties?: {
+        eventos?: { items?: { properties?: { localTipo?: { description?: string } } } };
+      };
+    };
+    expect(salvar?.properties?.eventos?.items?.properties?.localTipo?.description).toContain(
+      "ENDERECO",
+    );
+
+    const { id } = await json("cadastrar_concurso", {
+      ...EDITAL,
+      eventos: [
+        {
+          tipo: "INICIO_INSCRICOES",
+          data: "2026-11-10",
+          local: "https://banca.org.br/inscricao",
+          localTipo: "LINK",
+        },
+        {
+          tipo: "PROVA_OBJETIVA",
+          data: "2027-02-14",
+          local: "Av. Paulista, 1000",
+          localTipo: "ENDERECO",
+        },
+        { tipo: "OUTRO", data: "2027-03-01", local: "A definir" },
+      ],
+    });
+
+    const ficha = await json("obter_concurso", { id });
+    expect(ficha.eventos).toMatchObject([
+      { local: "https://banca.org.br/inscricao", localTipo: "LINK" },
+      { local: "Av. Paulista, 1000", localTipo: "ENDERECO" },
+      { local: "A definir", localTipo: null },
+    ]);
+
+    const invalido = await chamar("salvar_eventos", {
+      concursoId: id,
+      eventos: [
+        {
+          tipo: "OUTRO",
+          data: "2027-04-01",
+          local: "javascript:alert(1)",
+          localTipo: "LINK",
+        },
+      ],
+    });
+    expect(invalido.erro).toBe(true);
+    expect(invalido.texto).toContain("- eventos[0].local:");
   });
 });
 

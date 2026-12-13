@@ -10,6 +10,7 @@ import {
   STATUS,
   TIPO_EVENTO,
   TIPO_LINK,
+  TIPO_LOCAL,
 } from "@/domain/enums";
 import {
   DESCRICAO_STATUS,
@@ -20,6 +21,7 @@ import {
   ROTULO_STATUS,
   ROTULO_TIPO_EVENTO,
   ROTULO_TIPO_LINK,
+  ROTULO_TIPO_LOCAL,
 } from "@/domain/labels";
 import { transicoesPermitidas } from "@/domain/status";
 
@@ -51,7 +53,8 @@ Passos:
    reservadas (soma das cotas) e cadastro de reserva.
 3. Monte o cronograma como eventos: publicação do edital, início e fim das inscrições, pedido de
    isenção, vencimento do boleto, provas (objetiva, discursiva, outras fases), gabarito
-   preliminar, prazos de recurso e resultado final — com hora e local quando informados. Para
+   preliminar, prazos de recurso e resultado final — com hora e local (e localTipo: ENDERECO para
+   endereço físico ou LINK para URL http/https) quando informados. Para
    períodos, use eventos separados de início e fim quando houver tipos para isso; senão, a data
    final com o período na observação.
 4. Links: o edital de abertura (EDITAL_ABERTURA), a página da banca (PAGINA_BANCA) e a área do
@@ -110,6 +113,9 @@ ${tabela(ESCOLARIDADE, ROTULO_ESCOLARIDADE)}
 
 ## Tipos de evento
 ${tabela(TIPO_EVENTO, ROTULO_TIPO_EVENTO)}
+
+## Tipos de local (evento)
+${tabela(TIPO_LOCAL, ROTULO_TIPO_LOCAL)}
 
 ## Tipos de link
 ${tabela(TIPO_LINK, ROTULO_TIPO_LINK)}

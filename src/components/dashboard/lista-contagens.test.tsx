@@ -62,6 +62,7 @@ const eventoDentro = {
   data: "2026-11-11",
   hora: "09:00",
   local: "Bloco A",
+  localTipo: null as "ENDERECO" | "LINK" | null,
   observacao: "Chegar cedo",
   concluido: false,
   ocultoDashboard: false,
@@ -75,6 +76,7 @@ const eventoFora = {
   data: "2026-12-30",
   hora: "14:00",
   local: "Bloco B",
+  localTipo: null as "ENDERECO" | "LINK" | null,
   observacao: null,
   concluido: false,
   ocultoDashboard: false,
@@ -334,5 +336,46 @@ describe("ListaContagens com PainelEventoProvider (#138)", () => {
     } finally {
       rects.mockRestore();
     }
+  });
+
+  it("ListaPrazos não aninha <a> dentro de <button>, e o painel exibe o atalho de Maps/link (#142)", () => {
+    const eventoEndereco = {
+      ...eventoDentro,
+      id: 301,
+      local: "Av. Paulista, 1000",
+      localTipo: "ENDERECO" as const,
+    };
+    const eventoLink = {
+      ...eventoDentro,
+      id: 302,
+      tipo: "FIM_INSCRICOES" as const,
+      titulo: "Inscrições",
+      data: "2026-11-12",
+      local: "https://banca.org.br/inscricao",
+      localTipo: "LINK" as const,
+    };
+    const grupos = proximosPrazos([eventoEndereco, eventoLink], [concursoBase], HOJE);
+    const prazos = grupos.proximos;
+    const itensPainel = prazos.map((p) => paraPainel(p, []));
+
+    renderizar(
+      <AvisosProvider>
+        <PainelEventoProvider itens={itensPainel} origem={{ de: "dashboard" }}>
+          <ListaPrazos prazos={prazos} />
+        </PainelEventoProvider>
+      </AvisosProvider>,
+    );
+
+    const botoes = container.querySelectorAll("button");
+    for (const botao of botoes) {
+      expect(botao.querySelector("a")).toBeNull();
+    }
+
+    const botaoEndereco = container.querySelector<HTMLButtonElement>(
+      '[data-painel-chave="evento-301"]',
+    );
+    act(() => botaoEndereco?.click());
+    const painel = document.querySelector('[data-testid="painel-evento"]');
+    expect(painel?.querySelector('a[href*="google.com/maps"]')).not.toBeNull();
   });
 });

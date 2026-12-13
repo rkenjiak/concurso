@@ -305,4 +305,35 @@ describe("eventosDoCalendario", () => {
       ),
     ).toEqual(["evento-20@app.exemplo.com"]);
   });
+
+  it("local tipado (#142): LOCATION só para ENDERECO; LINK e legado vão na DESCRIPTION", () => {
+    const base = {
+      concursoId: 1,
+      tipo: "PROVA_OBJETIVA" as const,
+      titulo: null,
+      data: "2026-12-10",
+      hora: "13:00",
+      concluido: false,
+    };
+    const [endereco, link, legado] = eventosDoCalendario(
+      [
+        { ...base, id: 30, local: "Av. Paulista, 1000", localTipo: "ENDERECO" },
+        { ...base, id: 31, local: "https://banca.org.br/prova", localTipo: "LINK" },
+        { ...base, id: 32, local: "Online", localTipo: null },
+      ],
+      [concursos[0] as ConcursoCalendario],
+      opcoes(),
+    );
+
+    expect(endereco?.local).toBe("Av. Paulista, 1000");
+    expect(endereco?.descricao).not.toContain("Link:");
+    expect(endereco?.descricao).not.toContain("Local:");
+
+    expect(link?.local).toBeNull();
+    expect(link?.descricao).toContain("Link: https://banca.org.br/prova");
+    expect(link?.url).toBe("https://app.exemplo.com/concursos/1");
+
+    expect(legado?.local).toBeNull();
+    expect(legado?.descricao).toContain("Local: Online");
+  });
 });

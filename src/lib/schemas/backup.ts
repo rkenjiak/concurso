@@ -11,8 +11,9 @@
  * `eventos[].ocultoDashboard` (prazos ocultos do dashboard, #44); `concursos[].cor` e
  * `concursos[].icone` (identificação visual, #46; ausentes = `null`, cor automática);
  * `concursos[].notificacoesSilenciadas`, `regrasNotificacao` e `notificacoes` (lembretes, #65:
- * regras personalizadas e estado de leitura/dispensa; ausentes = padrão, nada lido). Versões
- * antigas do app ignoram esses campos ao importar um backup novo.
+ * regras personalizadas e estado de leitura/dispensa; ausentes = padrão, nada lido);
+ * `eventos[].localTipo` (tipo explícito do local do evento, #142; ausente = `null`, legado/texto).
+ * Versões antigas do app ignoram esses campos ao importar um backup novo.
  *
  * `versaoApp` (#118) é só informativo: a versão do app que exportou (ex.: `2.7.0`). Opcional e
  * ignorado na importação; a compatibilidade continua sendo checada por `schemaVersion`.
@@ -27,6 +28,7 @@ import {
   STATUS,
   TIPO_EVENTO,
   TIPO_LINK,
+  TIPO_LOCAL,
   UF,
 } from "@/domain/enums";
 import { ErroDominio } from "@/domain/erros";
@@ -34,6 +36,7 @@ import { ANTECEDENCIA_MAXIMA, MAX_ANTECEDENCIAS } from "@/domain/notificacoes";
 import { VALIDADE_MESES_MAX, VALIDADE_MESES_MIN } from "@/domain/validade";
 import { normalizarTag } from "../normalize";
 import { ehDataISO } from "../tz";
+import { ehUrlHttp } from "./link";
 
 /** Identificador do formato, para rejeitar JSONs que não são backups deste app. */
 export const APP_BACKUP = "concurso";
@@ -106,21 +109,32 @@ const linkBackup = z.object({
   createdAt: instante,
 });
 
-const eventoBackup = z.object({
-  id,
-  concursoId: id,
-  tipo: z.enum(TIPO_EVENTO),
-  titulo: texto().nullable(),
-  data,
-  hora: hora.nullable(),
-  local: texto().nullable(),
-  observacao: texto().nullable(),
-  concluido: z.boolean(),
-  concluidoEm: instante.nullable(),
-  ocultoDashboard: z.boolean().default(false),
-  createdAt: instante,
-  updatedAt: instante,
-});
+const eventoBackup = z
+  .object({
+    id,
+    concursoId: id,
+    tipo: z.enum(TIPO_EVENTO),
+    titulo: texto().nullable(),
+    data,
+    hora: hora.nullable(),
+    local: texto().nullable(),
+    localTipo: z.enum(TIPO_LOCAL).nullable().default(null),
+    observacao: texto().nullable(),
+    concluido: z.boolean(),
+    concluidoEm: instante.nullable(),
+    ocultoDashboard: z.boolean().default(false),
+    createdAt: instante,
+    updatedAt: instante,
+  })
+  .superRefine((e, ctx) => {
+    if (e.localTipo === "LINK" && e.local !== null && !ehUrlHttp(e.local)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["local"],
+        message: "URL deve começar com http:// ou https://.",
+      });
+    }
+  });
 
 const statusHistoricoBackup = z.object({
   id,

@@ -115,6 +115,7 @@ describe("obterConcursoCompartilhado", () => {
         data: "2026-11-20",
         hora: "13:00",
         local: "SENTINELA-EVENTO-LOCAL",
+        localTipo: "ENDERECO",
         observacao: "SENTINELA-EVENTO-OBS",
         concluido: false,
       }),

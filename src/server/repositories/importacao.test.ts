@@ -186,6 +186,7 @@ describe("exportar → importar", () => {
     expect(exportado.dados.concursoTags).toHaveLength(3);
     expect(exportado.dados.links).toHaveLength(1);
     expect(exportado.dados.eventos).toHaveLength(1);
+    expect(exportado.dados.eventos[0]?.localTipo).toBe("ENDERECO");
     expect(exportado.dados.statusHistorico).toHaveLength(3);
     expect(exportado.dados.resultadosFase).toHaveLength(1);
     expect(exportado.dados.eventos[0]?.ocultoDashboard).toBe(true);
@@ -480,6 +481,33 @@ describe("validarBackup", () => {
     const { versaoApp: _, ...semVersao } = await base();
     expect(() => validarBackup(semVersao)).not.toThrow();
     expect(() => validarBackup({ ...semVersao, versaoApp: "1.0.0" })).not.toThrow();
+  });
+
+  it("aceita backup antigo sem localTipo (default null) e rejeita LINK inválido (#142)", async () => {
+    const b = await base();
+    const antigo = {
+      ...b,
+      dados: {
+        ...b.dados,
+        eventos: b.dados.eventos.map(({ localTipo: _, ...e }) => e),
+      },
+    };
+    const backup = validarBackup(antigo);
+    expect(backup.dados.eventos[0]?.localTipo).toBeNull();
+    await substituirTudo(destino.db, U, backup);
+    expect((await exportarDados(destino.db, U, T1)).dados.eventos[0]?.localTipo).toBeNull();
+
+    const e0 = b.dados.eventos[0];
+    if (!e0) throw new Error("sem evento");
+    expect(
+      mensagem({
+        ...b,
+        dados: {
+          ...b.dados,
+          eventos: [{ ...e0, local: "javascript:alert(1)", localTipo: "LINK" }],
+        },
+      }),
+    ).toMatch(/^Backup inválido em dados\.eventos\[0\]\.local:/);
   });
 });
 

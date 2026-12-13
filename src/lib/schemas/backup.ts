@@ -127,13 +127,26 @@ const eventoBackup = z
     updatedAt: instante,
   })
   .superRefine((e, ctx) => {
-    if (e.localTipo === "LINK" && e.local !== null && !ehUrlHttp(e.local)) {
+    const local = e.local?.trim() ?? "";
+    if (local === "") return;
+    if (e.localTipo === "LINK" && !ehUrlHttp(local)) {
       ctx.addIssue({
         code: "custom",
         path: ["local"],
         message: "URL deve começar com http:// ou https://.",
       });
+    } else if (e.localTipo === "ENDERECO" && ehUrlHttp(local)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["local"],
+        message: "Parece um link; use localTipo LINK.",
+      });
     }
+  })
+  .transform((e) => {
+    // Sem local preenchido, zera `localTipo` para não importar tipo órfão.
+    const semLocal = e.local === null || e.local.trim() === "";
+    return semLocal ? { ...e, localTipo: null } : e;
   });
 
 const statusHistoricoBackup = z.object({

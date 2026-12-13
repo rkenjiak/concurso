@@ -98,3 +98,72 @@ test("dashboard: “Ver mais” das próximas provas abre o calendário no mês 
   await link.click();
   await expect(page).toHaveURL(new RegExp(`/calendario\\?mes=${mes}$`));
 });
+
+test("eventos: local tipado (Texto / Endereço / Link), navegação por setas e observação em Markdown (#142)", async ({
+  page,
+}) => {
+  const id = unico();
+  await cadastrarConcurso(page, { orgao: `Local tipado ${id}`, cargo: "Analista" });
+
+  // 1) Evento novo começa em Texto: "A definir" não ganha atalho do Google Maps.
+  await page.getByRole("button", { name: "Adicionar evento" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Novo evento" });
+  const radTexto = dialogo.getByRole("radio", { name: "Texto" });
+  const radEndereco = dialogo.getByRole("radio", { name: "Endereço" });
+  const radLink = dialogo.getByRole("radio", { name: "Link" });
+  await expect(radTexto).toBeChecked();
+
+  await dialogo.getByLabel("Tipo").selectOption({ label: "Outro" });
+  await dialogo.getByLabel("Título").fill(`Reunião ${id}`);
+  await dialogo.getByLabel("Data").fill(emDias(5));
+  await dialogo.getByLabel("Local").fill("A definir");
+  await dialogo.getByRole("button", { name: "Salvar e adicionar outro" }).click();
+  await expect(dialogo.getByRole("status")).toContainText(`Reunião ${id}`);
+  await expect(radTexto).toBeChecked();
+
+  // 2) Navegação por setas no grupo de rádio: Texto → Endereço; URL marcada como Endereço é recusada.
+  await radTexto.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(radEndereco).toBeChecked();
+  await dialogo.getByLabel("Tipo").selectOption({ label: "Prova objetiva" });
+  await dialogo.getByLabel("Título").fill(`Prova ${id}`);
+  await dialogo.getByLabel("Data").fill(emDias(15));
+  await dialogo.getByLabel("Local").fill("https://banca.org.br/prova");
+  await dialogo.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(dialogo.getByText("Parece um link; selecione Link.")).toBeVisible();
+
+  // Corrige para um endereço real e salva.
+  await dialogo.getByLabel("Local").fill("Av. Paulista, 1000");
+  await dialogo.getByRole("button", { name: "Salvar e adicionar outro" }).click();
+  await expect(dialogo.getByRole("status")).toContainText(`Prova ${id}`);
+
+  // 3) Modo Link + observação com link clicável e cabeçalho neutralizado.
+  await dialogo.getByText("Link", { exact: true }).click();
+  await expect(radLink).toBeChecked();
+  await dialogo.getByLabel("Tipo").selectOption({ label: "Início das inscrições" });
+  await dialogo.getByLabel("Título").fill(`Portal ${id}`);
+  await dialogo.getByLabel("Data").fill(emDias(2));
+  await dialogo.getByLabel("Local").fill("https://banca.org.br/inscricao");
+  await dialogo
+    .getByLabel("Observação")
+    .fill("# Atenção\nVeja https://banca.org.br/edital\nLevar documento");
+  await dialogo.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(dialogo).toBeHidden();
+
+  const itemTexto = page.locator('li[id^="evento-"]').filter({ hasText: `Reunião ${id}` });
+  await expect(itemTexto).toContainText("A definir");
+  await expect(itemTexto.getByRole("link")).toHaveCount(0);
+
+  const itemEndereco = page.locator('li[id^="evento-"]').filter({ hasText: `Prova ${id}` });
+  await expect(
+    itemEndereco.getByRole("link", { name: /Abrir Av\. Paulista, 1000 no Google Maps/ }),
+  ).toBeVisible();
+
+  const itemLink = page.locator('li[id^="evento-"]').filter({ hasText: `Portal ${id}` });
+  await expect(
+    itemLink.getByRole("link", { name: /https:\/\/banca\.org\.br\/inscricao/ }),
+  ).toBeVisible();
+  await expect(itemLink.getByRole("link", { name: "https://banca.org.br/edital" })).toBeVisible();
+  await expect(itemLink.locator("h1, h2, hr")).toHaveCount(0);
+  await expect(itemLink).toContainText("Atenção");
+});

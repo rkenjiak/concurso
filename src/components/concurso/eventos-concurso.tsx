@@ -10,9 +10,18 @@ import {
   Pencil,
   Plus,
   Trash2,
+  Type,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { type Ref, useEffect, useImperativeHandle, useRef, useState, useTransition } from "react";
+import {
+  type Ref,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useAvisos } from "@/components/avisos/avisos";
 import { classesDestaque, useDestaqueAlvo } from "@/components/evento/destaque";
@@ -37,7 +46,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { TIPO_EVENTO, type TipoEvento, type TipoLocal } from "@/domain/enums";
-import { opcoes, ROTULO_TIPO_EVENTO, ROTULO_TIPO_LOCAL } from "@/domain/labels";
+import { opcoes, ROTULO_LOCAL_TEXTO, ROTULO_TIPO_EVENTO, ROTULO_TIPO_LOCAL } from "@/domain/labels";
 import { lerIdEvento } from "@/domain/navegacao-concurso";
 import { nomePrazo } from "@/domain/prazos";
 import { PARAM_EVENTO, urlSemParametro } from "@/lib/aba-concurso";
@@ -47,6 +56,7 @@ import {
   eventoSchema,
   VALORES_INICIAIS_EVENTO,
 } from "@/lib/schemas/evento";
+import { ehUrlHttp } from "@/lib/schemas/link";
 import { cn } from "@/lib/utils";
 import { excluirEvento, salvarEvento } from "@/server/actions/eventos";
 import { BotaoConfirmar } from "./botao-confirmar";
@@ -222,7 +232,11 @@ export function EventosConcurso({ concursoId, eventos }: EventosConcursoProps) {
                     ) : null}
                   </div>
                   {e.observacao ? (
-                    <Markdown quebrasSimples className="space-y-1.5 break-words">
+                    <Markdown
+                      quebrasSimples
+                      elementosPermitidos={ELEMENTOS_OBSERVACAO}
+                      className="space-y-1.5 break-words"
+                    >
                       {e.observacao}
                     </Markdown>
                   ) : null}
@@ -326,7 +340,28 @@ const CAMPOS = [
   "concluido",
 ] as const;
 
+/**
+ * Subconjunto de elementos permitido na observação curta do evento (#142): mantém formatação
+ * inline, links e listas, mas neutraliza títulos (`h1`–`h6`), `<hr>`, tabelas e citações que
+ * alterariam textos antigos como `# Atenção` ou linha seguida de `---`. `ol` é mantido porque
+ * removê-lo deixando `li` (necessário para `ul`) geraria `<li>` órfão fora de lista e perderia
+ * o número inicial (ex.: `2025.`).
+ */
+const ELEMENTOS_OBSERVACAO = [
+  "p",
+  "br",
+  "a",
+  "strong",
+  "em",
+  "del",
+  "code",
+  "ul",
+  "ol",
+  "li",
+] as const;
+
 const OPCOES_TIPO_LOCAL = [
+  { valor: "", rotulo: ROTULO_LOCAL_TEXTO, icone: Type },
   { valor: "ENDERECO", rotulo: ROTULO_TIPO_LOCAL.ENDERECO, icone: MapPin },
   { valor: "LINK", rotulo: ROTULO_TIPO_LOCAL.LINK, icone: Link2 },
 ] as const;
@@ -349,6 +384,7 @@ export function FormularioEvento({
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [salvo, setSalvo] = useState<string | null>(null);
   const [enviando, iniciar] = useTransition();
+  const idGrupoLocal = useId();
   const {
     register,
     control,
@@ -357,6 +393,7 @@ export function FormularioEvento({
     reset,
     setFocus,
     setError,
+    setValue,
     trigger,
     formState: { errors, isDirty },
   } = useForm({
@@ -369,20 +406,25 @@ export function FormularioEvento({
           data: evento.data,
           hora: evento.hora ?? "",
           local: evento.local ?? "",
-          // Dado legado com local preenchido e sem tipo permanece sem tipo até o usuário escolher.
-          localTipo: evento.localTipo ?? (evento.local ? "" : "ENDERECO"),
+          localTipo: evento.localTipo ?? "",
           observacao: evento.observacao ?? "",
           concluido: evento.concluido,
         }
       : VALORES_INICIAIS_EVENTO) satisfies EventoFormValores,
   });
   const localTipoAtual = useWatch({ control, name: "localTipo" });
-  const localAtual = useWatch({ control, name: "local" });
   const ehLink = localTipoAtual === "LINK";
-  const dicaLocal =
-    localTipoAtual === "" && localAtual.trim() !== ""
-      ? "Sem tipo definido (texto simples). Escolha Endereço ou Link para ativar o atalho."
-      : undefined;
+  const ehEndereco = localTipoAtual === "ENDERECO";
+  const placeholderLocal = ehLink
+    ? "Ex.: https://banca.org.br/inscricao"
+    : ehEndereco
+      ? "Ex.: Escola Estadual X — sala 12"
+      : "Ex.: A definir, Online ou sala 12";
+  const dicaLocal = ehLink
+    ? "URL http:// ou https:// exibida como link clicável."
+    : ehEndereco
+      ? "Exibido com atalho para abrir no Google Maps."
+      : "Exibido como texto simples. Escolha Endereço (Maps) ou Link se quiser atalho.";
   const { formRef, erroGeralRef, focarErro } = useFocoNoErro();
   const protecao = useProtecaoSaida(isDirty && !enviando);
   useImperativeHandle(ref, () => ({ sair: protecao.sair }), [protecao.sair]);
@@ -478,33 +520,38 @@ export function FormularioEvento({
             control={control}
             name="localTipo"
             render={({ field }) => (
-              <fieldset
-                aria-label="Tipo de local"
-                className="m-0 inline-flex border-0 rounded-lg bg-muted p-[3px]"
-              >
-                {OPCOES_TIPO_LOCAL.map(({ valor, rotulo, icone: Icone }) => {
-                  const ativo = field.value === valor;
-                  return (
-                    <button
-                      key={valor}
-                      type="button"
-                      aria-pressed={ativo}
-                      onClick={() => {
-                        field.onChange(valor);
-                        if (errors.local) void trigger("local");
-                      }}
-                      className={cn(
-                        "inline-flex h-7 pointer-coarse:h-9 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-medium text-xs transition-colors focus-visible:outline-2 focus-visible:outline-ring",
-                        ativo
-                          ? "bg-background text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <Icone className="size-3.5" aria-hidden />
-                      {rotulo}
-                    </button>
-                  );
-                })}
+              <fieldset className="m-0 border-0 p-0">
+                <legend className="sr-only">Formato de exibição</legend>
+                <div className="inline-flex rounded-lg bg-muted p-[3px]">
+                  {OPCOES_TIPO_LOCAL.map(({ valor, rotulo, icone: Icone }) => {
+                    const ativo = field.value === valor;
+                    return (
+                      <label
+                        key={valor || "TEXTO"}
+                        className={cn(
+                          "inline-flex h-7 pointer-coarse:h-9 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-medium text-xs transition-colors has-focus-visible:outline-2 has-focus-visible:outline-ring",
+                          ativo
+                            ? "bg-background text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name={`${idGrupoLocal}-formato`}
+                          value={valor}
+                          checked={ativo}
+                          onChange={() => {
+                            field.onChange(valor);
+                            if (errors.local) void trigger("local");
+                          }}
+                          className="sr-only"
+                        />
+                        <Icone className="size-3.5" aria-hidden />
+                        {rotulo}
+                      </label>
+                    );
+                  })}
+                </div>
               </fieldset>
             )}
           />
@@ -513,10 +560,17 @@ export function FormularioEvento({
           {...ariaCampo("evento-local", erro("local") ?? erro("localTipo"), dicaLocal)}
           type={ehLink ? "url" : "text"}
           inputMode={ehLink ? "url" : "text"}
-          placeholder={
-            ehLink ? "Ex.: https://banca.org.br/inscricao" : "Ex.: Escola Estadual X — sala 12"
-          }
+          placeholder={placeholderLocal}
           {...register("local")}
+          onPaste={(ev) => {
+            const colado = ev.clipboardData.getData("text").trim();
+            if (!ehUrlHttp(colado) || localTipoAtual === "LINK") return;
+            const el = ev.currentTarget;
+            const substituiTudo =
+              el.value.trim() === "" ||
+              (el.selectionStart === 0 && el.selectionEnd === el.value.length);
+            if (substituiTudo) setValue("localTipo", "LINK", { shouldDirty: true });
+          }}
         />
         {erro("local") || erro("localTipo") ? (
           <p id="evento-local-erro" role="alert" className="text-destructive text-sm">

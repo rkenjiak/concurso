@@ -17,6 +17,7 @@ import {
   ROTULO_ESCOLARIDADE,
   ROTULO_ESFERA,
   ROTULO_FASE,
+  ROTULO_LOCAL_TEXTO,
   ROTULO_SITUACAO_FASE,
   ROTULO_STATUS,
   ROTULO_TIPO_EVENTO,
@@ -54,7 +55,8 @@ Passos:
 3. Monte o cronograma como eventos: publicação do edital, início e fim das inscrições, pedido de
    isenção, vencimento do boleto, provas (objetiva, discursiva, outras fases), gabarito
    preliminar, prazos de recurso e resultado final — com hora e local (e localTipo: ENDERECO para
-   endereço físico ou LINK para URL http/https) quando informados. Para
+   endereço físico, LINK para URL http/https, ou omita/null para texto simples como 'Online' ou
+   'A definir') quando informados. Para
    períodos, use eventos separados de início e fim quando houver tipos para isso; senão, a data
    final com o período na observação.
 4. Links: o edital de abertura (EDITAL_ABERTURA), a página da banca (PAGINA_BANCA) e a área do
@@ -115,7 +117,12 @@ ${tabela(ESCOLARIDADE, ROTULO_ESCOLARIDADE)}
 ${tabela(TIPO_EVENTO, ROTULO_TIPO_EVENTO)}
 
 ## Tipos de local (evento)
-${tabela(TIPO_LOCAL, ROTULO_TIPO_LOCAL)}
+- \`null\` (omitido): ${ROTULO_LOCAL_TEXTO} — texto simples, sem link nem Google Maps (padrão; use para "Online", "A definir" etc.)
+${tabela(TIPO_LOCAL, ROTULO_TIPO_LOCAL, (t) =>
+  t === "ENDERECO"
+    ? "endereço físico com atalho para o Google Maps (não aceita URL http/https)"
+    : "URL http:// ou https:// clicável",
+)}
 
 ## Tipos de link
 ${tabela(TIPO_LINK, ROTULO_TIPO_LINK)}

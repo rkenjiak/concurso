@@ -103,10 +103,18 @@ export const ROTULO_TIPO_EVENTO: Readonly<Record<TipoEvento, string>> = {
   OUTRO: "Outro",
 };
 
+/** Rótulo exibido quando `evento.local_tipo` é `null` (texto simples, sem link nem Maps). */
+export const ROTULO_LOCAL_TEXTO = "Texto";
+
 export const ROTULO_TIPO_LOCAL: Readonly<Record<TipoLocal, string>> = {
   ENDERECO: "Endereço",
   LINK: "Link",
 };
+
+/** Rótulo em pt-BR para `evento.localTipo` (incluindo `null` = texto simples). */
+export function rotuloTipoLocal(tipo: TipoLocal | null): string {
+  return tipo ? ROTULO_TIPO_LOCAL[tipo] : ROTULO_LOCAL_TEXTO;
+}
 
 export const ROTULO_FASE: Readonly<Record<Fase, string>> = {
   OBJETIVA: "Objetiva",

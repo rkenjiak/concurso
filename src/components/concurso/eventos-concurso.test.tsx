@@ -50,6 +50,14 @@ function digitar(input: HTMLInputElement, valor: string) {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+function colar(input: HTMLInputElement, texto: string) {
+  const evento = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
+  Object.defineProperty(evento, "clipboardData", {
+    value: { getData: (tipo: string) => (tipo === "text" ? texto : "") },
+  });
+  input.dispatchEvent(evento);
+}
+
 function montarFormulario(evento: EventoItem | null = null) {
   const aoConcluir = vi.fn();
   const aoCancelar = vi.fn();
@@ -68,33 +76,55 @@ function montarFormulario(evento: EventoItem | null = null) {
   return { aoConcluir, aoCancelar };
 }
 
-const botaoTipoLocal = (rotulo: "Endereço" | "Link") =>
-  [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Tipo de local"] button')].find(
-    (b) => b.textContent?.trim() === rotulo,
+const radioTipoLocal = (rotulo: "Texto" | "Endereço" | "Link") => {
+  const label = [...document.querySelectorAll<HTMLLabelElement>("fieldset label")].find(
+    (l) => l.textContent?.trim() === rotulo,
   );
+  return label?.querySelector<HTMLInputElement>('input[type="radio"]') ?? null;
+};
 
 describe("FormularioEvento — local tipado (#142)", () => {
-  it("adapta tipo, inputMode e placeholder ao alternar entre Endereço e Link", () => {
+  it("usa fieldset com legend neutra e radios Texto / Endereço / Link (padrão Texto)", () => {
     montarFormulario(null);
-    const input = document.getElementById("evento-local") as HTMLInputElement;
-    const btnEndereco = botaoTipoLocal("Endereço");
-    const btnLink = botaoTipoLocal("Link");
+    const fieldset = document.querySelector("fieldset");
+    const legend = fieldset?.querySelector("legend");
+    expect(fieldset?.getAttribute("aria-label")).toBeNull();
+    expect(legend?.textContent).toBe("Formato de exibição");
+    expect(legend?.textContent).not.toMatch(/tipo|local/i);
 
-    expect(btnEndereco?.getAttribute("aria-pressed")).toBe("true");
-    expect(btnLink?.getAttribute("aria-pressed")).toBe("false");
+    const input = document.getElementById("evento-local") as HTMLInputElement;
+    const radTexto = radioTipoLocal("Texto");
+    const radEndereco = radioTipoLocal("Endereço");
+    const radLink = radioTipoLocal("Link");
+
+    expect(radTexto?.checked).toBe(true);
+    expect(radEndereco?.checked).toBe(false);
+    expect(radLink?.checked).toBe(false);
+    expect(radTexto?.name).toBe(radEndereco?.name);
+    expect(radTexto?.name).toBe(radLink?.name);
     expect(input.type).toBe("text");
     expect(input.getAttribute("inputmode")).toBe("text");
+    expect(input.placeholder).toContain("A definir");
+
+    act(() => radEndereco?.click());
+    expect(radTexto?.checked).toBe(false);
+    expect(radEndereco?.checked).toBe(true);
+    expect(input.type).toBe("text");
     expect(input.placeholder).toContain("Escola");
 
-    act(() => btnLink?.click());
-    expect(btnEndereco?.getAttribute("aria-pressed")).toBe("false");
-    expect(btnLink?.getAttribute("aria-pressed")).toBe("true");
+    act(() => radLink?.click());
+    expect(radEndereco?.checked).toBe(false);
+    expect(radLink?.checked).toBe(true);
     expect(input.type).toBe("url");
     expect(input.getAttribute("inputmode")).toBe("url");
     expect(input.placeholder).toContain("https://");
+
+    act(() => radTexto?.click());
+    expect(radTexto?.checked).toBe(true);
+    expect(input.type).toBe("text");
   });
 
-  it("rejeita javascript: quando o tipo é Link e aceita URL https válida", async () => {
+  it("salva evento novo com 'A definir' como Texto (sem localTipo) por padrão", async () => {
     const { aoConcluir } = montarFormulario(null);
     const data = document.getElementById("evento-data") as HTMLInputElement;
     const local = document.getElementById("evento-local") as HTMLInputElement;
@@ -102,7 +132,56 @@ describe("FormularioEvento — local tipado (#142)", () => {
 
     act(() => {
       digitar(data, "2026-12-10");
-      botaoTipoLocal("Link")?.click();
+      digitar(local, "A definir");
+    });
+
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    expect(acoes.salvarEvento).toHaveBeenCalledWith(
+      7,
+      null,
+      expect.objectContaining({ local: "A definir", localTipo: "" }),
+    );
+    expect(aoConcluir).toHaveBeenCalled();
+  });
+
+  it("troca automaticamente para Link ao colar URL http(s) em campo vazio", () => {
+    montarFormulario(null);
+    const local = document.getElementById("evento-local") as HTMLInputElement;
+
+    expect(radioTipoLocal("Texto")?.checked).toBe(true);
+
+    act(() => colar(local, "Av. Paulista, 1000"));
+    expect(radioTipoLocal("Texto")?.checked).toBe(true);
+
+    act(() => colar(local, "https://banca.org.br/inscricao"));
+    expect(radioTipoLocal("Link")?.checked).toBe(true);
+    expect(local.type).toBe("url");
+  });
+
+  it("rejeita URL marcada como Endereço e javascript: marcada como Link", async () => {
+    const { aoConcluir } = montarFormulario(null);
+    const data = document.getElementById("evento-data") as HTMLInputElement;
+    const local = document.getElementById("evento-local") as HTMLInputElement;
+    const form = document.querySelector("form") as HTMLFormElement;
+
+    act(() => {
+      digitar(data, "2026-12-10");
+      radioTipoLocal("Endereço")?.click();
+      digitar(local, "https://banca.org/x");
+    });
+
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    expect(acoes.salvarEvento).not.toHaveBeenCalled();
+    expect(document.getElementById("evento-local-erro")?.textContent).toContain("selecione Link");
+
+    act(() => {
+      radioTipoLocal("Link")?.click();
       digitar(local, "javascript:alert(1)");
     });
 
@@ -129,7 +208,7 @@ describe("FormularioEvento — local tipado (#142)", () => {
     expect(aoConcluir).toHaveBeenCalled();
   });
 
-  it("preserva evento legado sem tipo até o usuário escolher Endereço ou Link", async () => {
+  it("permite voltar para Texto ao editar evento existente ou legado", async () => {
     montarFormulario({
       id: 42,
       tipo: "PROVA_OBJETIVA",
@@ -137,16 +216,14 @@ describe("FormularioEvento — local tipado (#142)", () => {
       data: "2026-12-10",
       hora: "09:00",
       local: "Online",
-      localTipo: null,
+      localTipo: "ENDERECO",
       observacao: null,
       concluido: false,
     });
 
-    expect(botaoTipoLocal("Endereço")?.getAttribute("aria-pressed")).toBe("false");
-    expect(botaoTipoLocal("Link")?.getAttribute("aria-pressed")).toBe("false");
-    expect(document.getElementById("evento-local-dica")?.textContent).toContain(
-      "Sem tipo definido",
-    );
+    expect(radioTipoLocal("Endereço")?.checked).toBe(true);
+    act(() => radioTipoLocal("Texto")?.click());
+    expect(radioTipoLocal("Texto")?.checked).toBe(true);
 
     const form = document.querySelector("form") as HTMLFormElement;
     await act(async () => {
@@ -162,7 +239,7 @@ describe("FormularioEvento — local tipado (#142)", () => {
 });
 
 describe("EventosConcurso — exibição de local e observação (#142)", () => {
-  it("renderiza link, endereço com Maps, legado sem link e observação em Markdown com quebras", () => {
+  it("renderiza link, endereço com Maps, texto simples sem Maps e observação com Markdown restrito", () => {
     const eventos: EventoItem[] = [
       {
         id: 1,
@@ -172,7 +249,7 @@ describe("EventosConcurso — exibição de local e observação (#142)", () => 
         hora: null,
         local: "https://banca.org.br/inscricao",
         localTipo: "LINK",
-        observacao: "Abrir https://banca.org.br/edital\nTaxa até 18h",
+        observacao: "# Atenção\nAbrir https://banca.org.br/edital\nTaxa até 18h\n\nSubtítulo\n---",
         concluido: false,
       },
       {
@@ -219,6 +296,10 @@ describe("EventosConcurso — exibição de local e observação (#142)", () => 
     );
     expect(linkObs).not.toBeNull();
     expect(liLink?.querySelector("br")).not.toBeNull();
+    // Títulos e <hr> são neutralizados na observação sem perder o texto.
+    expect(liLink?.querySelector("h1, h2, hr")).toBeNull();
+    expect(liLink?.textContent).toContain("Atenção");
+    expect(liLink?.textContent).toContain("Subtítulo");
 
     const liEndereco = container.querySelector("#evento-2");
     const linkMaps = liEndereco?.querySelector<HTMLAnchorElement>('a[href*="google.com/maps"]');

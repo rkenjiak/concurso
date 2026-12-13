@@ -23,6 +23,7 @@ import {
   ROTULO_ESCOLARIDADE,
   ROTULO_ESFERA,
   ROTULO_FASE,
+  ROTULO_LOCAL_TEXTO,
   ROTULO_MOTIVO_SEM_ACESSO,
   ROTULO_ORIGEM_ACESSO,
   ROTULO_PAPEL,
@@ -34,6 +35,7 @@ import {
   ROTULO_TIPO_LINK,
   ROTULO_TIPO_LOCAL,
   ROTULO_UF,
+  rotuloTipoLocal,
 } from "./labels";
 
 const pares: [string, readonly string[], Readonly<Record<string, string>>][] = [
@@ -80,5 +82,12 @@ describe("labels", () => {
       { valor: "MUNICIPAL", rotulo: "Municipal" },
       { valor: "DISTRITAL", rotulo: "Distrital" },
     ]);
+  });
+
+  it("rotuloTipoLocal cobre Texto (null), Endereço e Link", () => {
+    expect(ROTULO_LOCAL_TEXTO).toBe("Texto");
+    expect(rotuloTipoLocal(null)).toBe("Texto");
+    expect(rotuloTipoLocal("ENDERECO")).toBe("Endereço");
+    expect(rotuloTipoLocal("LINK")).toBe("Link");
   });
 });

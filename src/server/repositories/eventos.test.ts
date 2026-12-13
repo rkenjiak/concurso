@@ -67,6 +67,7 @@ describe("eventos", () => {
         titulo: "Prova",
         hora: "13:00",
         local: "Escola X",
+        localTipo: "ENDERECO",
         observacao: "Levar caneta preta",
         concluido: true,
       }),
@@ -92,7 +93,14 @@ describe("eventos", () => {
 
   it("atualiza preservando concluido_em se a conclusão não muda", async () => {
     const id = await criarEvento(db, U, concursoId, dados({ concluido: true }), T1);
-    await atualizarEvento(db, U, concursoId, id, dados({ concluido: true, local: "Sala 2" }), T2);
+    await atualizarEvento(
+      db,
+      U,
+      concursoId,
+      id,
+      dados({ concluido: true, local: "Sala 2", localTipo: "ENDERECO" }),
+      T2,
+    );
     let [e] = await listarEventos(db, concursoId);
     expect(e).toMatchObject({
       local: "Sala 2",
@@ -196,7 +204,13 @@ describe("eventoSchema", () => {
     }
   });
 
-  it("valida local como ENDERECO (texto livre até 200 chars) e legado sem tipo", () => {
+  it("valida local como ENDERECO (texto livre até 200 chars, rejeita URL) e Texto (padrão null)", () => {
+    expect(VALORES_INICIAIS_EVENTO.localTipo).toBe("");
+    // Novo evento sem escolher tipo vira Texto (null), sem gerar Maps para "A definir"/"Online".
+    expect(dados({ local: "A definir" })).toMatchObject({
+      local: "A definir",
+      localTipo: null,
+    });
     expect(dados({ local: "Av. Paulista, 1000", localTipo: "ENDERECO" })).toMatchObject({
       local: "Av. Paulista, 1000",
       localTipo: "ENDERECO",
@@ -210,6 +224,22 @@ describe("eventoSchema", () => {
       local: null,
       localTipo: null,
     });
+    // URL marcada como ENDERECO é rejeitada (mesmo que ultrapasse 200 caracteres).
+    for (const url of [
+      "https://banca.org/x",
+      "http://banca.org/inscricao",
+      `https://banca.org/${"a".repeat(250)}`,
+    ]) {
+      const r = eventoSchema.safeParse({
+        ...VALORES_INICIAIS_EVENTO,
+        data: "2026-11-10",
+        local: url,
+        localTipo: "ENDERECO",
+      });
+      expect(r.success, url).toBe(false);
+      expect(r.error?.issues[0]?.path).toEqual(["local"]);
+      expect(r.error?.issues[0]?.message).toContain("selecione Link");
+    }
     const longo = eventoSchema.safeParse({
       ...VALORES_INICIAIS_EVENTO,
       data: "2026-11-10",

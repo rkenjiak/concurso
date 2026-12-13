@@ -196,6 +196,7 @@ describe("servidor MCP", () => {
     const ref = await cliente.readResource({ uri: "concurso://referencia" });
     const textoRef = (ref.contents[0] as { text: string }).text;
     expect(textoRef).toContain("`PROVA_OBJETIVA`");
+    expect(textoRef).toContain("`null` (omitido): Texto");
     expect(textoRef).toContain("`ENDERECO`");
     expect(textoRef).toContain("`LINK`");
 
@@ -266,6 +267,42 @@ describe("servidor MCP", () => {
     });
     expect(invalido.erro).toBe(true);
     expect(invalido.texto).toContain("- eventos[0].local:");
+
+    // URL marcada como ENDERECO é recusada na criação e na atualização parcial (mesclada).
+    const urlComoEndereco = await chamar("salvar_eventos", {
+      concursoId: id,
+      eventos: [
+        {
+          tipo: "OUTRO",
+          data: "2027-04-02",
+          local: "https://banca.org/x",
+          localTipo: "ENDERECO",
+        },
+      ],
+    });
+    expect(urlComoEndereco.erro).toBe(true);
+    expect(urlComoEndereco.texto).toContain("selecione Link");
+
+    const eventoEndereco = ficha.eventos.find(
+      (e: { localTipo: string | null }) => e.localTipo === "ENDERECO",
+    );
+    const parcialInvalida = await chamar("salvar_eventos", {
+      concursoId: id,
+      eventos: [{ id: eventoEndereco.id, local: "https://banca.org/x" }],
+    });
+    expect(parcialInvalida.erro).toBe(true);
+    expect(parcialInvalida.texto).toContain("- eventos[0].local:");
+    expect(parcialInvalida.texto).toContain("selecione Link");
+
+    // Atualizando junto para LINK, a troca é aceita.
+    await json("salvar_eventos", {
+      concursoId: id,
+      eventos: [{ id: eventoEndereco.id, local: "https://banca.org/x", localTipo: "LINK" }],
+    });
+    const fichaDepois = await json("obter_concurso", { id });
+    expect(
+      fichaDepois.eventos.find((e: { id: number }) => e.id === eventoEndereco.id),
+    ).toMatchObject({ local: "https://banca.org/x", localTipo: "LINK" });
   });
 });
 

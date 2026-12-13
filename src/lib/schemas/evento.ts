@@ -52,6 +52,14 @@ export const eventoSchema = z
       }
       return;
     }
+    if (dados.localTipo === "ENDERECO" && ehUrlHttp(dados.local)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["local"],
+        message: "Parece um link; selecione Link.",
+      });
+      return;
+    }
     if (dados.local.length > MAX_LOCAL_ENDERECO) {
       ctx.addIssue({
         code: "custom",
@@ -75,7 +83,7 @@ export const VALORES_INICIAIS_EVENTO: EventoFormValores = {
   data: "",
   hora: "",
   local: "",
-  localTipo: "ENDERECO",
+  localTipo: "",
   observacao: "",
   concluido: false,
 };

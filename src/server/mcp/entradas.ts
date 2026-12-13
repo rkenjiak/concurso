@@ -133,15 +133,17 @@ const camposEvento = {
     .describe("Data AAAA-MM-DD (horário de Brasília). Para períodos, a data final."),
   hora: textoOpc("Hora HH:mm (horário de Brasília), se houver.", LIMITES_MCP.curto),
   local: textoOpc(
-    "Local do evento: endereço físico (até 200 caracteres) ou URL http(s) (até 2000 caracteres).",
+    "Local do evento: texto simples ou endereço físico (até 200 caracteres), ou URL http(s) " +
+      "(até 2000 caracteres).",
     2000,
   ),
   localTipo: z
     .enum(TIPO_LOCAL)
     .nullish()
     .describe(
-      "Tipo explícito do local: ENDERECO (endereço físico, com atalho para Google Maps) ou LINK " +
-        "(URL http:// ou https:// clicável). Omita ou use null para texto simples sem tipo.",
+      "Tipo explícito do local: null/omitido = Texto (texto simples, padrão, sem link nem Maps — " +
+        "use para 'A definir', 'Online' etc.); ENDERECO = endereço físico (atalho para Google " +
+        "Maps; não aceita URL http/https); LINK = URL http:// ou https:// clicável.",
     ),
   observacao: textoOpc("Observação (ex.: 'período: 10/03 a 08/04', item do edital).", 1000),
   concluido: z.boolean().optional().describe("Se o evento já aconteceu/foi cumprido."),

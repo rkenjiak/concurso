@@ -9,24 +9,34 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
-- **Local tipado nos eventos (Endereço / Link) e observação com links clicáveis** (#142):
-  - Nova coluna opcional `evento.local_tipo` (`ENDERECO` ou `LINK`, migração
-    `0010_local_tipo_evento`). Dados legados permanecem com `local_tipo = null` (texto puro, sem
-    heurísticas de classificação nem atalhos automáticos).
-  - No formulário de evento, o seletor **Endereço / Link** adapta o campo (`type="url"`,
-    `inputMode` e placeholder) e valida URLs `http://`/`https://` no modo **Link** (rejeitando
-    `javascript:` e outros esquemas) e texto livre de até 200 caracteres no modo **Endereço**.
+- **Local tipado nos eventos (Texto / Endereço / Link) e observação com links clicáveis** (#142):
+  - Nova coluna opcional `evento.local_tipo` (`ENDERECO` | `LINK` | `null`, migração
+    `0010_local_tipo_evento`). Novos eventos começam em **Texto** (`null`, texto simples sem link
+    nem Google Maps — evitando atalhos indevidos para valores como “A definir” ou “Online”), assim
+    como dados legados.
+  - No formulário de evento, o seletor exclusivo (grupo de rádio **Texto / Endereço / Link** com
+    navegação por setas) adapta o campo (`type="url"`, `inputMode`, placeholder e dica), troca
+    automaticamente para **Link** ao colar uma URL `http://`/`https://` no campo vazio e permite
+    voltar para **Texto** a qualquer momento. A validação exige URL `http://`/`https://` no modo
+    **Link** (rejeitando `javascript:` e outros esquemas), rejeita URLs marcadas como
+    **Endereço** (na UI, no MCP — inclusive em atualizações parciais — e na importação de backup) e
+    limita **Texto**/**Endereço** a 200 caracteres.
   - Na aba **Eventos** e no painel do evento, locais marcados como **Link** viram âncora externa
-    (`target="_blank"`, `rel="noopener noreferrer"`) e locais marcados como **Endereço** ganham o
-    atalho acessível **Abrir no Google Maps** (`api=1`), mantendo `truncate` com `title` na lista.
-    A lista de prazos do dashboard continua renderizando o local como texto simples, sem `<a>`
-    dentro de `<button>`.
+    (`target="_blank"`, `rel="noopener noreferrer"`), locais marcados como **Endereço** ganham o
+    atalho acessível **Abrir no Google Maps** (`api=1`), mantendo `truncate` com `title` na lista, e
+    locais em **Texto** (`null`) ficam como texto puro. A lista de prazos do dashboard continua
+    renderizando o local como texto simples, sem `<a>` dentro de `<button>`.
   - A observação do evento passa a ser renderizada pelo componente `Markdown` (autolink GFM,
-    `target="_blank"`, `skipHtml`), com suporte a quebras de linha simples (`\n` → `<br>`).
-  - Suporte completo a `localTipo` em backup/restauração JSON (compatível com backups antigos),
-    servidor MCP (`cadastrar_concurso`, `salvar_eventos`, `obter_concurso` e `concurso://referencia`),
-    seed local e feed iCalendar (`LOCATION` só para `ENDERECO`; `LINK` e legados na `DESCRIPTION`).
-    A página pública `/compartilhado/[token]` continua sem expor local nem observação.
+    `target="_blank"`, `skipHtml`, quebras de linha simples `\n` → `<br>`), restrito a um
+    subconjunto seguro de elementos (`p`, `br`, `a`, `strong`, `em`, `del`, `code`, `ul`, `ol`,
+    `li` com `unwrapDisallowed`) para não transformar títulos acidentais (`#`, `---`) ou
+    separadores em blocos de cabeçalho/<hr>, sem alterar o Markdown completo das observações gerais
+    do concurso.
+  - Suporte completo a `localTipo` em backup/restauração JSON (compatível com backups antigos e
+    descartando `localTipo` órfão quando `local` estiver vazio ou nulo), servidor MCP
+    (`cadastrar_concurso`, `salvar_eventos`, `obter_concurso` e `concurso://referencia`), seed local
+    e feed iCalendar (`LOCATION` só para `ENDERECO`; `LINK` e texto/legados na `DESCRIPTION`). A
+    página pública `/compartilhado/[token]` continua sem expor local nem observação.
 
 ## [2.11.0] - 2026-12-12
 

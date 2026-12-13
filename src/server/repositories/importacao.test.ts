@@ -97,6 +97,7 @@ async function popular(db: Db) {
       data: "2026-11-20",
       hora: "13:00",
       local: "Escola",
+      localTipo: "ENDERECO",
       concluido: true,
     }),
     T1,
@@ -483,7 +484,7 @@ describe("validarBackup", () => {
     expect(() => validarBackup({ ...semVersao, versaoApp: "1.0.0" })).not.toThrow();
   });
 
-  it("aceita backup antigo sem localTipo (default null) e rejeita LINK inválido (#142)", async () => {
+  it("aceita backup antigo sem localTipo, rejeita LINK/ENDERECO inconsistentes e zera localTipo órfão (#142)", async () => {
     const b = await base();
     const antigo = {
       ...b,
@@ -508,6 +509,35 @@ describe("validarBackup", () => {
         },
       }),
     ).toMatch(/^Backup inválido em dados\.eventos\[0\]\.local:/);
+
+    expect(
+      mensagem({
+        ...b,
+        dados: {
+          ...b.dados,
+          eventos: [{ ...e0, local: "https://banca.org/x", localTipo: "ENDERECO" }],
+        },
+      }),
+    ).toMatch(/^Backup inválido em dados\.eventos\[0\]\.local:.*LINK/);
+
+    // localTipo órfão (local null ou só espaços) é zerado na importação.
+    const orfaoNull = validarBackup({
+      ...b,
+      dados: {
+        ...b.dados,
+        eventos: [{ ...e0, local: null, localTipo: "LINK" }],
+      },
+    });
+    expect(orfaoNull.dados.eventos[0]?.localTipo).toBeNull();
+
+    const orfaoVazio = validarBackup({
+      ...b,
+      dados: {
+        ...b.dados,
+        eventos: [{ ...e0, local: "   ", localTipo: "ENDERECO" }],
+      },
+    });
+    expect(orfaoVazio.dados.eventos[0]?.localTipo).toBeNull();
   });
 });
 

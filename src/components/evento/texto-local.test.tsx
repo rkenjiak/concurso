@@ -128,21 +128,57 @@ describe("TextoLocal", () => {
     }
   });
 
-  it("gera atalho do Google Maps com aria-label descritivo e title para endereços físicos", () => {
+  it("mantém endereço como texto comum e separa atalho do Google Maps com ícone MapPin", () => {
     const endereco = "Rua das Flores, 123 - Centro";
-    const html = renderToStaticMarkup(<TextoLocal valor={endereco} truncar />);
-    expect(html).toContain(
-      `href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(endereco)}"`,
-    );
-    expect(html).toContain('target="_blank"');
-    expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain(`aria-label="Abrir ${endereco} no Google Maps (nova aba)"`);
-    expect(html).toContain(`title="${endereco}"`);
-    expect(html).toContain("truncate");
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
 
-    const htmlSemTruncar = renderToStaticMarkup(<TextoLocal valor={endereco} />);
-    expect(htmlSemTruncar).toContain("max-md:min-h-11");
-    expect(htmlSemTruncar).not.toContain("truncate");
+    try {
+      // Modo truncar (aba Eventos): texto truncado separado + atalho só com ícone MapPin.
+      act(() => root.render(<TextoLocal valor={endereco} truncar />));
+      const linkTruncado = container.querySelector("a");
+      expect(linkTruncado).not.toBeNull();
+      expect(linkTruncado?.getAttribute("href")).toBe(
+        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco)}`,
+      );
+      expect(linkTruncado?.getAttribute("target")).toBe("_blank");
+      expect(linkTruncado?.getAttribute("rel")).toBe("noopener noreferrer");
+      expect(linkTruncado?.getAttribute("title")).toBe("Abrir no Google Maps");
+      expect(linkTruncado?.getAttribute("aria-label")).toBe(
+        `Abrir ${endereco} no Google Maps (nova aba)`,
+      );
+      expect(linkTruncado?.textContent).toBe("");
+      expect(linkTruncado?.className).toContain("shrink-0");
+      expect(linkTruncado?.className).toContain("focus-visible:outline-2");
+      expect(linkTruncado?.className).toContain("max-md:min-h-11");
+      expect(linkTruncado?.className).toContain("max-md:min-w-11");
+      expect(linkTruncado?.querySelector("svg.lucide-map-pin")).not.toBeNull();
+
+      const textoTruncado = container.querySelector("span.truncate");
+      expect(textoTruncado?.textContent).toBe(endereco);
+      expect(textoTruncado?.getAttribute("title")).toBe(endereco);
+      expect(textoTruncado?.closest("a")).toBeNull();
+
+      // Modo sem truncar (painel do evento): endereço fora do <a> + atalho rotulado.
+      act(() => root.render(<TextoLocal valor={endereco} />));
+      const linkPainel = container.querySelector("a");
+      expect(linkPainel).not.toBeNull();
+      expect(linkPainel?.getAttribute("title")).toBe("Abrir no Google Maps");
+      expect(linkPainel?.getAttribute("aria-label")).toBe(
+        `Abrir ${endereco} no Google Maps (nova aba)`,
+      );
+      expect(linkPainel?.textContent).toBe("Abrir no Google Maps");
+      expect(linkPainel?.className).toContain("focus-visible:outline-2");
+      expect(linkPainel?.className).toContain("max-md:min-h-11");
+      expect(linkPainel?.querySelector("svg.lucide-map-pin")).not.toBeNull();
+      expect(container.textContent).toContain(endereco);
+      expect(linkPainel?.textContent).not.toContain(endereco);
+      expect(container.querySelector("span.truncate")).toBeNull();
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
   });
 
   it("não cria link nem atalho do Maps para termos ignorados ou javascript:", () => {
@@ -226,6 +262,16 @@ describe("integração em EventosConcurso, PainelEvento e ListaPrazos (#142)", (
         observacao: null,
         concluido: false,
       },
+      {
+        id: 4,
+        tipo: "OUTRO",
+        titulo: "Entrevista online",
+        data: "2026-12-22",
+        hora: null,
+        local: "Sala virtual — https://banca.org/entrevista",
+        observacao: null,
+        concluido: false,
+      },
     ];
 
     renderizar(
@@ -241,19 +287,32 @@ describe("integração em EventosConcurso, PainelEvento e ListaPrazos (#142)", (
     expect(linksItem1[0]?.getAttribute("rel")).toBe("noopener noreferrer");
     expect(linksItem1[1]?.getAttribute("href")).toBe("https://banca.org/edital");
     expect(item1?.querySelector("p.whitespace-pre-line")?.textContent).toContain("Levar RG.");
+    expect(item1?.querySelector("svg.lucide-link-2")).not.toBeNull();
+    expect(item1?.querySelector("svg.lucide-map-pin")).toBeNull();
 
     const item2 = container.querySelector("#evento-2");
     const linkMaps = item2?.querySelector("a");
     expect(linkMaps?.getAttribute("href")).toBe(
       `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Escola Estadual X — sala 12")}`,
     );
+    expect(linkMaps?.getAttribute("title")).toBe("Abrir no Google Maps");
     expect(linkMaps?.getAttribute("aria-label")).toBe(
       "Abrir Escola Estadual X — sala 12 no Google Maps (nova aba)",
     );
+    expect(linkMaps?.textContent).toBe("");
+    expect(item2?.querySelector("svg.lucide-map-pin")).not.toBeNull();
+    expect(item2?.querySelector("svg.lucide-link-2")).toBeNull();
 
     const item3 = container.querySelector("#evento-3");
     expect(item3?.querySelector("a")).toBeNull();
     expect(item3?.textContent).toContain("Online");
+    expect(item3?.querySelector("svg.lucide-map-pin")).not.toBeNull();
+    expect(item3?.querySelector("svg.lucide-link-2")).toBeNull();
+
+    const item4 = container.querySelector("#evento-4");
+    expect(item4?.querySelector("a")?.getAttribute("href")).toBe("https://banca.org/entrevista");
+    expect(item4?.querySelector("svg.lucide-link-2")).not.toBeNull();
+    expect(item4?.querySelector("svg.lucide-map-pin")).toBeNull();
   });
 
   it("ListaPrazos nunca aninha <a> em <button>, e o PainelEvento exibe o link/Maps ao abrir", () => {

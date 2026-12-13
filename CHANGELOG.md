@@ -10,10 +10,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Adicionado
 
 - **Links clicáveis e Google Maps nos eventos** (#142): o **Local** de um evento vira link (nova
-  aba, só http/https) quando é uma URL ou contém uma, e ganha atalho “Abrir no Google Maps” quando
-  parece um endereço físico — “Online”, “A definir” e semelhantes ficam sem atalho. URLs na
-  **Observação** também ficam clicáveis. Vale na aba Eventos do concurso e no painel do evento; na
-  lista de prazos o local segue como texto e os links ficam no painel que o item abre.
+  aba, só http/https, aceitando até 2000 caracteres quando contém URL e mantendo 200 para texto e
+  endereço) com ícone de link na aba Eventos; quando parece um endereço físico, permanece como texto
+  copiável com atalho separado “Abrir no Google Maps” — “Online”, “A definir” e semelhantes ficam
+  sem atalho. URLs na **Observação** também ficam clicáveis. Vale na aba Eventos do concurso e no
+  painel do evento; na lista de prazos o local segue como texto e os links ficam no painel que o
+  item abre.
 
 ## [2.11.0] - 2026-12-12
 

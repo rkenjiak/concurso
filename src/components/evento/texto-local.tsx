@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, MapPin } from "lucide-react";
 import { Fragment } from "react";
 import { classificarLocal, type SegmentoTexto, segmentarTextoComLinks } from "@/lib/texto-local";
 import { cn } from "@/lib/utils";
@@ -83,7 +83,7 @@ export function TextoLocal({ valor, truncar = false }: TextoLocalProps) {
 
   if (classificado.tipo === "texto-com-links") {
     if (truncar) {
-      const aparado = valor.trim();
+      const aparado = classificado.segmentos.map((s) => s.texto).join("");
       const linksUnicos: Extract<SegmentoTexto, { tipo: "link" }>[] = [];
       const vistos = new Set<string>();
       for (const seg of classificado.segmentos) {
@@ -120,32 +120,44 @@ export function TextoLocal({ valor, truncar = false }: TextoLocalProps) {
   }
 
   if (classificado.tipo === "endereco") {
-    return (
-      <a
-        href={classificado.hrefMaps}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={classificado.texto}
-        aria-label={`Abrir ${classificado.texto} no Google Maps (nova aba)`}
-        className={cn(
-          CLASSES_LINK,
-          truncar
-            ? "inline-flex min-w-0 max-w-full items-center gap-1 max-md:-my-2 max-md:min-h-11"
-            : "inline-block max-w-full wrap-break-word max-md:-my-3 max-md:min-h-11 max-md:py-3",
-        )}
-      >
-        {truncar ? (
-          <>
-            <span className="truncate">{classificado.texto}</span>
-            <ExternalLink className="size-3.5 shrink-0" aria-hidden />
-          </>
-        ) : (
-          <>
+    if (truncar) {
+      return (
+        <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+          <span className="min-w-0 truncate" title={classificado.texto}>
             {classificado.texto}
-            <ExternalLink className="ml-1 inline size-3.5 align-text-bottom" aria-hidden />
-          </>
-        )}
-      </a>
+          </span>
+          <a
+            href={classificado.hrefMaps}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Abrir no Google Maps"
+            aria-label={`Abrir ${classificado.texto} no Google Maps (nova aba)`}
+            className="inline-flex shrink-0 items-center justify-center rounded-sm p-1 text-primary transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-ring max-md:-my-2 max-md:min-h-11 max-md:min-w-11"
+          >
+            <MapPin className="size-3.5" aria-hidden />
+          </a>
+        </span>
+      );
+    }
+
+    return (
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 max-md:flex-col max-md:items-start">
+        <span className="min-w-0 wrap-break-word">{classificado.texto}</span>
+        <a
+          href={classificado.hrefMaps}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Abrir no Google Maps"
+          aria-label={`Abrir ${classificado.texto} no Google Maps (nova aba)`}
+          className={cn(
+            CLASSES_LINK,
+            "inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm max-md:min-h-11",
+          )}
+        >
+          <MapPin className="size-3.5 shrink-0" aria-hidden />
+          Abrir no Google Maps
+        </a>
+      </span>
     );
   }
 

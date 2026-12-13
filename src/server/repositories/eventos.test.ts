@@ -174,6 +174,49 @@ describe("eventoSchema", () => {
       eventoSchema.safeParse({ ...VALORES_INICIAIS_EVENTO, data: "2026-11-10", tipo: "X" }).success,
     ).toBe(false);
   });
+
+  it("aceita local com URL http/https até 2000 caracteres e limita texto/endereço a 200", () => {
+    const urlTeams =
+      "https://teams.microsoft.com/l/meetup-join/19%3ameeting_ZmE1ZGE0YTctY2M1OC00YjU3LThmYmUtNmQxYjM2ZjlkYzM2%40thread.v2/0?context=%7b%22Tid%22%3a%2211111111-2222-3333-4444-555555555555%22%2c%22Oid%22%3a%22aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee%22%7d";
+    expect(urlTeams).toHaveLength(243);
+    expect(dados({ local: urlTeams }).local).toBe(urlTeams);
+
+    const textoComUrl = `Entrevista online pelo Teams: ${urlTeams}`;
+    expect(textoComUrl.length).toBeGreaterThan(200);
+    expect(dados({ local: textoComUrl }).local).toBe(textoComUrl);
+
+    const urlLimite = `https://banca.org/${"a".repeat(2000 - "https://banca.org/".length)}`;
+    expect(urlLimite).toHaveLength(2000);
+    expect(dados({ local: urlLimite }).local).toBe(urlLimite);
+
+    const urlAcima = `${urlLimite}a`;
+    expect(urlAcima).toHaveLength(2001);
+    const rAcima = eventoSchema.safeParse({
+      ...VALORES_INICIAIS_EVENTO,
+      data: "2026-11-10",
+      local: urlAcima,
+    });
+    expect(rAcima.success).toBe(false);
+    expect(rAcima.error?.issues[0]?.path).toEqual(["local"]);
+
+    expect(dados({ local: "a".repeat(200) }).local).toBe("a".repeat(200));
+
+    for (const localInvalido of [
+      "a".repeat(201),
+      `Rua das Flores, 123 — ${"Bairro ".repeat(30)}`,
+      `javascript:alert(${"1".repeat(190)})`,
+      `https://banca.org:99999/${"a".repeat(190)}`,
+    ]) {
+      expect(localInvalido.length, localInvalido).toBeGreaterThan(200);
+      const r = eventoSchema.safeParse({
+        ...VALORES_INICIAIS_EVENTO,
+        data: "2026-11-10",
+        local: localInvalido,
+      });
+      expect(r.success, localInvalido).toBe(false);
+      expect(r.error?.issues[0]?.path, localInvalido).toEqual(["local"]);
+    }
+  });
 });
 
 describe("salvarEventos", () => {

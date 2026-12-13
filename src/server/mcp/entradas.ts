@@ -19,7 +19,7 @@ import {
 import { centavosParaEntrada, notaParaEntrada } from "@/lib/format";
 import { MAX_TAGS, MAX_TAMANHO_TAG } from "@/lib/schemas/comum";
 import type { ConcursoFormValores } from "@/lib/schemas/concurso";
-import type { EventoFormValores } from "@/lib/schemas/evento";
+import { type EventoFormValores, MAX_LOCAL_TEXTO, MAX_LOCAL_URL } from "@/lib/schemas/evento";
 import type { LinkFormValores } from "@/lib/schemas/link";
 import type { ResultadoFaseFormValores } from "@/lib/schemas/resultado-fase";
 
@@ -131,7 +131,10 @@ const camposEvento = {
     .max(LIMITES_MCP.curto)
     .describe("Data AAAA-MM-DD (horário de Brasília). Para períodos, a data final."),
   hora: textoOpc("Hora HH:mm (horário de Brasília), se houver.", LIMITES_MCP.curto),
-  local: textoOpc("Local ou endereço eletrônico.", 200),
+  local: textoOpc(
+    `Local físico (até ${MAX_LOCAL_TEXTO} caracteres) ou endereço eletrônico/texto com URL http/https (até ${MAX_LOCAL_URL} caracteres).`,
+    MAX_LOCAL_URL,
+  ),
   observacao: textoOpc("Observação (ex.: 'período: 10/03 a 08/04', item do edital).", 1000),
   concluido: z.boolean().optional().describe("Se o evento já aconteceu/foi cumprido."),
 };

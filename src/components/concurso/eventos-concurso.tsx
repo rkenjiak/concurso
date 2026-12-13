@@ -1,13 +1,23 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarDays, CalendarPlus, Clock, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarPlus,
+  Clock,
+  Link2,
+  MapPin,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useAvisos } from "@/components/avisos/avisos";
 import { classesDestaque, useDestaqueAlvo } from "@/components/evento/destaque";
 import { NomeEvento } from "@/components/evento/nome-evento";
+import { TextoComLinks, TextoLocal } from "@/components/evento/texto-local";
 import { useConcluirEvento } from "@/components/evento/use-concluir-evento";
 import { useFocoNoErro } from "@/components/formulario/use-foco-no-erro";
 import { useProtecaoSaida } from "@/components/formulario/use-protecao-saida";
@@ -37,6 +47,7 @@ import {
   eventoSchema,
   VALORES_INICIAIS_EVENTO,
 } from "@/lib/schemas/evento";
+import { classificarLocal } from "@/lib/texto-local";
 import { cn } from "@/lib/utils";
 import { excluirEvento, salvarEvento } from "@/server/actions/eventos";
 import { BotaoConfirmar } from "./botao-confirmar";
@@ -151,6 +162,9 @@ export function EventosConcurso({ concursoId, eventos }: EventosConcursoProps) {
             const alvo = e.id === alvoId;
             const concluido = otimistas.get(e.id) ?? e.concluido;
             const gravando = otimistas.has(e.id);
+            const tipoLocal = e.local ? classificarLocal(e.local).tipo : null;
+            const IconeLocal =
+              tipoLocal === "url" || tipoLocal === "texto-com-links" ? Link2 : MapPin;
             return (
               <li
                 key={e.id}
@@ -199,14 +213,16 @@ export function EventosConcurso({ concursoId, eventos }: EventosConcursoProps) {
                       </span>
                     ) : null}
                     {e.local ? (
-                      <span className="inline-flex min-w-0 items-center gap-1">
-                        <MapPin className="size-3.5 shrink-0" aria-hidden />
-                        <span className="truncate">{e.local}</span>
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+                        <IconeLocal className="size-3.5 shrink-0" aria-hidden />
+                        <TextoLocal valor={e.local} truncar />
                       </span>
                     ) : null}
                   </div>
                   {e.observacao ? (
-                    <p className="whitespace-pre-line text-sm">{e.observacao}</p>
+                    <p className="whitespace-pre-line text-sm wrap-anywhere">
+                      <TextoComLinks texto={e.observacao} />
+                    </p>
                   ) : null}
                 </div>
                 <div className="flex items-center gap-1">

@@ -288,11 +288,23 @@ describe("limites das entradas (#96)", () => {
   });
 
   it("aceita entradas no limite", async () => {
+    const urlTeams =
+      "https://teams.microsoft.com/l/meetup-join/19%3ameeting_ZmE1ZGE0YTctY2M1OC00YjU3LThmYmUtNmQxYjM2ZjlkYzM2%40thread.v2/0?context=%7b%22Tid%22%3a%2211111111-2222-3333-4444-555555555555%22%2c%22Oid%22%3a%22aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee%22%7d";
+    expect(urlTeams).toHaveLength(243);
     const r = await json("cadastrar_concurso", {
       ...EDITAL,
-      eventos: Array.from({ length: 100 }, () => EDITAL.eventos[0]),
+      eventos: [
+        { ...EDITAL.eventos[0], local: urlTeams },
+        ...Array.from({ length: 99 }, () => EDITAL.eventos[0]),
+      ],
     });
     expect(r.id).toEqual(expect.any(Number));
+
+    const recusaTexto = await chamar("salvar_eventos", {
+      concursoId: r.id,
+      eventos: [{ tipo: "PROVA_OBJETIVA", data: "2027-03-01", local: "x".repeat(201) }],
+    });
+    expect(recusaTexto.erro).toBe(true);
   });
 });
 

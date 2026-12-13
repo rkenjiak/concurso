@@ -8,6 +8,7 @@ import { Controller, useForm } from "react-hook-form";
 import { useAvisos } from "@/components/avisos/avisos";
 import { classesDestaque, useDestaqueAlvo } from "@/components/evento/destaque";
 import { NomeEvento } from "@/components/evento/nome-evento";
+import { TextoComLinks, TextoLocal } from "@/components/evento/texto-local";
 import { useConcluirEvento } from "@/components/evento/use-concluir-evento";
 import { useFocoNoErro } from "@/components/formulario/use-foco-no-erro";
 import { useProtecaoSaida } from "@/components/formulario/use-protecao-saida";
@@ -199,14 +200,16 @@ export function EventosConcurso({ concursoId, eventos }: EventosConcursoProps) {
                       </span>
                     ) : null}
                     {e.local ? (
-                      <span className="inline-flex min-w-0 items-center gap-1">
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-1">
                         <MapPin className="size-3.5 shrink-0" aria-hidden />
-                        <span className="truncate">{e.local}</span>
+                        <TextoLocal valor={e.local} truncar />
                       </span>
                     ) : null}
                   </div>
                   {e.observacao ? (
-                    <p className="whitespace-pre-line text-sm">{e.observacao}</p>
+                    <p className="whitespace-pre-line text-sm wrap-anywhere">
+                      <TextoComLinks texto={e.observacao} />
+                    </p>
                   ) : null}
                 </div>
                 <div className="flex items-center gap-1">

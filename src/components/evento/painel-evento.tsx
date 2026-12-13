@@ -30,6 +30,7 @@ import { SugestaoStatus } from "@/components/concurso/sugestao-status";
 import { BotaoOcultarPrazo } from "@/components/dashboard/botao-ocultar-prazo";
 import { BadgeSituacao } from "@/components/evento/badge-situacao";
 import { NomeEvento } from "@/components/evento/nome-evento";
+import { TextoLocal } from "@/components/evento/texto-local";
 import { useConcluirEvento } from "@/components/evento/use-concluir-evento";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -384,15 +385,15 @@ function DetalhesPainel({
         ) : null}
       </div>
 
-      <dl className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1.5">
-        <dt>
+      <dl className="grid grid-cols-[auto_1fr] items-start gap-x-2 gap-y-1.5">
+        <dt className="mt-1">
           <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
           <span className="sr-only">Data</span>
         </dt>
         <dd className="first-letter:uppercase">{formatarDataLonga(item.data)}</dd>
         {item.hora ? (
           <>
-            <dt>
+            <dt className="mt-1">
               <Clock className="size-4 text-muted-foreground" aria-hidden />
               <span className="sr-only">Horário</span>
             </dt>
@@ -401,11 +402,13 @@ function DetalhesPainel({
         ) : null}
         {item.local ? (
           <>
-            <dt>
+            <dt className="mt-1">
               <MapPin className="size-4 text-muted-foreground" aria-hidden />
               <span className="sr-only">Local</span>
             </dt>
-            <dd>{item.local}</dd>
+            <dd className="min-w-0">
+              <TextoLocal valor={item.local} />
+            </dd>
           </>
         ) : null}
       </dl>

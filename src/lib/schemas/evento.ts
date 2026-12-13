@@ -15,9 +15,12 @@ export const MAX_LOCAL_URL = 2000;
 const localOpcional = z
   .string()
   .trim()
-  .max(MAX_LOCAL_URL, `Use no máximo ${MAX_LOCAL_URL} caracteres.`)
+  .max(
+    MAX_LOCAL_URL,
+    `Use no máximo ${MAX_LOCAL_TEXTO} caracteres (ou até ${MAX_LOCAL_URL} com URL).`,
+  )
   .superRefine((v, ctx) => {
-    if (v.length <= MAX_LOCAL_TEXTO) return;
+    if (v.length <= MAX_LOCAL_TEXTO || v.length > MAX_LOCAL_URL) return;
     const { tipo } = classificarLocal(v);
     if (tipo !== "url" && tipo !== "texto-com-links") {
       ctx.addIssue({

@@ -55,4 +55,26 @@ describe("Markdown", () => {
     const saida = html("Linha 1\nLinha 2");
     expect(saida).not.toContain("<br");
   });
+
+  it("com elementosPermitidos, neutraliza títulos e hr mantendo o texto, sem afetar o uso padrão", () => {
+    const permitidos = ["p", "br", "a", "strong", "em", "del", "code", "ul", "ol", "li"] as const;
+    const amostra = "# Atenção\n\nSubtítulo\n---\n\n---\n\n**Negrito** e https://banca.org/x";
+    const restrito = renderToStaticMarkup(
+      <Markdown quebrasSimples elementosPermitidos={permitidos}>
+        {amostra}
+      </Markdown>,
+    );
+    expect(restrito).not.toContain("<h1");
+    expect(restrito).not.toContain("<h2");
+    expect(restrito).not.toContain("<hr");
+    expect(restrito).toContain("Atenção");
+    expect(restrito).toContain("Subtítulo");
+    expect(restrito).toContain("<strong>Negrito</strong>");
+    expect(restrito).toContain('href="https://banca.org/x"');
+
+    // Uso padrão (observações gerais do concurso) segue renderizando títulos e separadores.
+    const completo = html("# Título\n\n---");
+    expect(completo).toContain("<h1>Título</h1>");
+    expect(completo).toContain("<hr/>");
+  });
 });

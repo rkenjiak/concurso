@@ -72,14 +72,18 @@ const PLUGINS_QUEBRAS_SIMPLES = [remarkGfm, remarkQuebrasSimples];
  * (`javascript:` etc.) são neutralizadas pelo `urlTransform` padrão do react-markdown.
  * Suporta as extensões GFM (`remark-gfm`): tabelas, tachado, listas de tarefas e autolinks.
  * Com `quebrasSimples`, quebras de linha únicas (`\n`) viram `<br>` (útil em notas curtas).
+ * Com `elementosPermitidos`, restringe as tags HTML geradas (`allowedElements` +
+ * `unwrapDisallowed`), neutralizando blocos indesejados (como títulos e `<hr>`) sem perder texto.
  */
 export function Markdown({
   children,
   quebrasSimples = false,
+  elementosPermitidos,
   className,
 }: {
   children: string;
   quebrasSimples?: boolean;
+  elementosPermitidos?: readonly string[];
   className?: string;
 }) {
   return (
@@ -92,6 +96,8 @@ export function Markdown({
       <ReactMarkdown
         skipHtml
         remarkPlugins={quebrasSimples ? PLUGINS_QUEBRAS_SIMPLES : PLUGINS_PADRAO}
+        allowedElements={elementosPermitidos}
+        unwrapDisallowed={elementosPermitidos !== undefined}
         components={componentes}
       >
         {children}

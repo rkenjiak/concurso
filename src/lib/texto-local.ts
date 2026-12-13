@@ -30,18 +30,75 @@ const RE_URL = /(?:https?:\/\/|www\.)(?:(?![,;|](?:https?:\/\/|www\.))[^\s<>"'`\
 const RE_CANDIDATO_URL = /(?:https?:\/\/|www\.)/i;
 
 /**
- * Esquemas URI que nunca devem virar link nem atalho do Maps.
- * - `javascript` e `vbscript`: bloqueados mesmo com espaço antes de `:`.
+ * Separador tolerado entre letras de esquemas ofuscados (espaços, controles `Cc` e invisíveis `Cf`).
+ * Evita que valores como `"java\tscript:alert(1)"` ou `"java\u200Bscript:alert(1)"` escapem do
+ * bloqueio e virem link ou busca no Google Maps.
+ */
+const SEP_ESQUEMA = "[\\s\\p{Cc}\\p{Cf}]*";
+const padraoEsquema = (nome: string) => nome.split("").join(SEP_ESQUEMA);
+
+/** Remove espaços e caracteres invisíveis de formatação (`Cf`) das bordas antes da classificação. */
+function apararBordas(texto: string): string {
+  return texto.replace(/^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu, "");
+}
+
+/**
+ * Verifica se o texto começa por um esquema URI não-HTTP (mesmo ofuscado com espaços, controles
+ * `Cc` ou invisíveis `Cf` antes ou dentro do nome do esquema) que nunca deve virar link nem atalho
+ * do Maps.
+ * - `javascript` e `vbscript`: bloqueados mesmo com espaço/controle no nome ou antes de `:`.
+ * - `file`, `blob`, `mailto` e `ftp`: bloqueados.
+ * - `http`/`https` ofuscados (com espaço/controle/Cf dentro do nome ou antes de `:`): bloqueados
+ *   para não virarem busca no Maps.
  * - `data:`: bloqueado quando traz MIME (ou `;`/`,`) logo após `:`, preservando rótulos como
  *   `"Data: 12/11 — https://..."` e `"Data:12/11 — https://..."`.
  * - `tel:`: bloqueado quando traz `+`/dígito sem espaço, `+` com espaço ou apenas telefone,
  *   preservando rótulos como `"Tel: (11) 3333-4444 — Rua X, 10"` e `"Tel:(11) 3333-4444 — Rua X, 10"`.
  */
-const RE_ESQUEMA_NAO_HTTP =
-  /^(?:(?:javascript|vbscript)\s*:|(?:file|blob|mailto|ftp):|data:\s*(?:[a-z]+\/[\w.+-]+)?[;,]|tel:(?:\+?\d|\s*\+\d|\s*\+?[\d\s().-]+$))/i;
+function comecaComEsquemaNaoHttp(texto: string): boolean {
+  const doisPontos = texto.indexOf(":");
+  if (doisPontos === -1) return false;
+
+  const antes = texto.slice(0, doisPontos);
+  if (!/^[\s\p{Cc}\p{Cf}a-z]+$/iu.test(antes)) return false;
+
+  const esquema = antes.replace(/[\s\p{Cc}\p{Cf}]+/gu, "").toLowerCase();
+  if (esquema === "") return false;
+
+  if (
+    esquema === "javascript" ||
+    esquema === "vbscript" ||
+    esquema === "file" ||
+    esquema === "blob" ||
+    esquema === "mailto" ||
+    esquema === "ftp"
+  ) {
+    return true;
+  }
+
+  if (esquema === "http" || esquema === "https") {
+    return /[\s\p{Cc}\p{Cf}]/u.test(antes);
+  }
+
+  const depois = texto.slice(doisPontos + 1);
+  if (esquema === "data") {
+    const depoisLimpo = depois.replace(/^[\s\p{Cc}\p{Cf}]+/u, "");
+    return /^(?:[a-z]+\/[\w.+-]+)?[;,]/i.test(depoisLimpo);
+  }
+
+  if (esquema === "tel") {
+    const depoisSemControle = depois.replace(/[\p{Cc}\p{Cf}]+/gu, "");
+    return /^(?:\+?\d|\s*\+\d|\s*\+?[\d\s().-]+$)/.test(depoisSemControle);
+  }
+
+  return false;
+}
 
 /** Esquemas perigosos imediatamente antes de uma URL candidata (ex.: `javascript:https://...`). */
-const RE_PREFIXO_PERIGOSO = /(?:(?:javascript|vbscript)\s*:|data:)$/i;
+const RE_PREFIXO_PERIGOSO = new RegExp(
+  `(?:^|[^\\p{L}\\p{N}_])(?:(?:${padraoEsquema("javascript")}|${padraoEsquema("vbscript")})${SEP_ESQUEMA}:${SEP_ESQUEMA}|${padraoEsquema("data")}[\\p{Cc}\\p{Cf}]*:[\\p{Cc}\\p{Cf}]*)$`,
+  "iu",
+);
 
 /** Sufixo residual composto apenas de pontuação ou caracteres invisíveis de formatação (`Cf`). */
 const RE_APENAS_PONTUACAO_OU_CF = /^[\p{P}\p{Cf}]+$/u;
@@ -197,7 +254,7 @@ export function normalizarUrlHttp(candidato: string): string | null {
 
 /** Gera a URL universal (`api=1`) de busca no Google Maps para o endereço informado. */
 export function urlGoogleMaps(endereco: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco.trim())}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(apararBordas(endereco))}`;
 }
 
 /**
@@ -245,11 +302,16 @@ export function segmentarTextoComLinks(texto: string): SegmentoTexto[] {
  * ("Online", "A definir", "Site da banca"…) quando não houver logradouro+número, e exige ao menos
  * um sinal de endereço (logradouro, local físico, sufixo de UF ou número fora de ruído como
  * datas/horários/ordinais/etapas).
+ *
+ * Regras de manutenção:
+ * - Na dúvida, prefira não mostrar o atalho.
+ * - Se a lista de regex continuar crescendo, a saída é migrar para um tipo explícito
+ *   (alternativa do PR #144, fechado), não acrescentar mais termos.
  */
 export function pareceEndereco(texto: string): boolean {
-  const aparado = texto.trim();
+  const aparado = apararBordas(texto);
   if (aparado.length < 3) return false;
-  if (RE_ESQUEMA_NAO_HTTP.test(aparado)) return false;
+  if (comecaComEsquemaNaoHttp(aparado)) return false;
   if (RE_CANDIDATO_URL.test(aparado)) return false;
 
   const norm = normalizarTexto(aparado);
@@ -276,9 +338,9 @@ export function pareceEndereco(texto: string): boolean {
  * 4. Qualquer outro valor ("Online", "A definir", `javascript:…`, URL inválida, etc.) → texto puro.
  */
 export function classificarLocal(local: string): ClassificacaoLocal {
-  const aparado = local.trim();
+  const aparado = apararBordas(local);
   if (aparado === "") return { tipo: "texto", texto: "" };
-  if (RE_ESQUEMA_NAO_HTTP.test(aparado)) return { tipo: "texto", texto: aparado };
+  if (comecaComEsquemaNaoHttp(aparado)) return { tipo: "texto", texto: aparado };
 
   const segmentos = segmentarTextoComLinks(aparado);
   const primeiro = segmentos[0];

@@ -132,6 +132,19 @@ describe("segmentarTextoComLinks", () => {
     expect(segmentarTextoComLinks("JavaScript :https://evil.test")).toEqual([
       { tipo: "texto", texto: "JavaScript :https://evil.test" },
     ]);
+    expect(segmentarTextoComLinks("java\tscript:https://evil.test")).toEqual([
+      { tipo: "texto", texto: "java\tscript:https://evil.test" },
+    ]);
+    expect(segmentarTextoComLinks("java\u0000script: https://evil.test")).toEqual([
+      { tipo: "texto", texto: "java\u0000script: https://evil.test" },
+    ]);
+    expect(segmentarTextoComLinks("Não use java\tscript:https://evil.test")).toEqual([
+      { tipo: "texto", texto: "Não use java\tscript:https://evil.test" },
+    ]);
+    expect(segmentarTextoComLinks("Data: https://banca.org/sala")).toEqual([
+      { tipo: "texto", texto: "Data: " },
+      { tipo: "link", texto: "https://banca.org/sala", href: "https://banca.org/sala" },
+    ]);
     expect(segmentarTextoComLinks("contato@www.banca.org e abcwww.banca.org")).toEqual([
       { tipo: "texto", texto: "contato@www.banca.org e abcwww.banca.org" },
     ]);
@@ -237,13 +250,31 @@ describe("pareceEndereco", () => {
       "javascript:alert(1)",
       "javascript: alert(1)",
       "JavaScript :alert(1)",
+      "\u200Bjavascript:alert(1)",
+      "\uFEFFjavascript:alert(1)",
+      "\u200Ejavascript:alert(1)",
+      "\u2060javascript:alert(1)",
+      "\u00ADjavascript:alert(1)",
+      "\u0001javascript:alert(1)",
+      "java\tscript:alert(1)",
+      "java\nscript:alert(1)",
+      "java\rscript:alert(1)",
+      "java\u0000script:alert(1)",
+      "java\u200Bscript:alert(1)",
+      "java script:alert(1)",
       "vbscript :msgbox(1)",
+      "vb\tscript:msgbox(1)",
       "data:text/html,123",
       "data: text/html,<script>alert(1)</script>",
+      "da\tta:text/html,123",
+      "file:///etc/passwd",
+      "f\tile:///etc/passwd",
       "mailto:contato@banca.org",
       "tel:+551133334444",
       "tel:1133334444",
       "tel: +55 11 3333",
+      "t\tel:+551133334444",
+      "ht\ttps://banca.org/123",
       "http://300.1.1.1",
       "https://banca.org:99999",
     ]) {
@@ -394,5 +425,66 @@ describe("classificarLocal", () => {
       });
     }
     expect(classificarLocal("   ")).toEqual({ tipo: "texto", texto: "" });
+    expect(classificarLocal("\u200B  \u2060")).toEqual({ tipo: "texto", texto: "" });
+  });
+
+  it("remove caracteres Cf das bordas e bloqueia esquemas ofuscados com controles ou espaços", () => {
+    for (const prefixo of ["\u200B", "\uFEFF", "\u200E", "\u2060", "\u00AD"]) {
+      expect(classificarLocal(`${prefixo}javascript:alert(1)`), prefixo).toEqual({
+        tipo: "texto",
+        texto: "javascript:alert(1)",
+      });
+      expect(classificarLocal(`${prefixo}https://banca.org/inscricao${prefixo}`), prefixo).toEqual({
+        tipo: "url",
+        texto: "https://banca.org/inscricao",
+        href: "https://banca.org/inscricao",
+      });
+    }
+
+    for (const ofuscado of [
+      "java\tscript:alert(1)",
+      "java\nscript:alert(1)",
+      "java\rscript:alert(1)",
+      "java\u0000script:alert(1)",
+      "java\u200Bscript:alert(1)",
+      "java script:alert(1)",
+      "java\tscript:https://evil.test",
+      "\u0001javascript:alert(1)",
+      "vb\tscript:msgbox(1)",
+      "da\tta:text/html,123",
+      "f\tile:///etc/passwd",
+      "t\tel:+551133334444",
+      "ht\ttps://banca.org/123",
+    ]) {
+      expect(classificarLocal(ofuscado), ofuscado).toEqual({
+        tipo: "texto",
+        texto: ofuscado,
+      });
+    }
+  });
+});
+
+describe("limitações conhecidas da heurística de endereço", () => {
+  it("falsos negativos aceitos permanecem como texto (preferência conservadora)", () => {
+    for (const local of [
+      "São Paulo",
+      "Asa Norte, Brasília",
+      "UnB - ICC Norte",
+      "Hospital Universitário",
+    ]) {
+      expect(pareceEndereco(local), local).toBe(false);
+      expect(classificarLocal(local), local).toEqual({ tipo: "texto", texto: local });
+    }
+  });
+
+  it("falsos positivos conhecidos viram endereço por conterem número fora da lista de ruído", () => {
+    for (const local of ["Bloco 2", "Item 12.3 do edital", "Anexo 1"]) {
+      expect(pareceEndereco(local), local).toBe(true);
+      expect(classificarLocal(local), local).toEqual({
+        tipo: "endereco",
+        texto: local,
+        hrefMaps: urlGoogleMaps(local),
+      });
+    }
   });
 });

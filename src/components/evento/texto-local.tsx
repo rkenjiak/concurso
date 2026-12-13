@@ -62,7 +62,7 @@ export function TextoLocal({ valor, truncar = false }: TextoLocalProps) {
           CLASSES_LINK,
           truncar
             ? "inline-flex min-w-0 max-w-full items-center gap-1 max-md:-my-2 max-md:min-h-11"
-            : "inline-block max-w-full wrap-anywhere max-md:-my-2.5 max-md:py-2.5",
+            : "inline-block max-w-full wrap-anywhere max-md:-my-3 max-md:min-h-11 max-md:py-3",
         )}
       >
         {truncar ? (
@@ -86,7 +86,7 @@ export function TextoLocal({ valor, truncar = false }: TextoLocalProps) {
     return (
       <span
         title={truncar ? aparado : undefined}
-        className={truncar ? "min-w-0 truncate" : "min-w-0 wrap-anywhere"}
+        className={truncar ? "line-clamp-2 min-w-0 wrap-anywhere" : "min-w-0 wrap-anywhere"}
       >
         {renderizarSegmentos(classificado.segmentos)}
       </span>
@@ -105,7 +105,7 @@ export function TextoLocal({ valor, truncar = false }: TextoLocalProps) {
           CLASSES_LINK,
           truncar
             ? "inline-flex min-w-0 max-w-full items-center gap-1 max-md:-my-2 max-md:min-h-11"
-            : "inline-block max-w-full wrap-break-word max-md:-my-2.5 max-md:py-2.5",
+            : "inline-block max-w-full wrap-break-word max-md:-my-3 max-md:min-h-11 max-md:py-3",
         )}
       >
         {truncar ? (

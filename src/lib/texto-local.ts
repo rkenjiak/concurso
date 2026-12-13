@@ -20,13 +20,22 @@ export type ClassificacaoLocal =
   | { tipo: "texto"; texto: string };
 
 /**
- * Candidatos a URL (`http://`, `https://` ou `www.`). Não usa flag `g` compartilhada: sempre
- * iterado via `matchAll`.
+ * Candidatos a URL (`http://`, `https://` ou `www.`). Encerra antes de `,`, `;` ou `|` seguido de
+ * novo prefixo de URL para não fundir URLs coladas num candidato inválido. Não usa flag `g`
+ * compartilhada: sempre iterado via `matchAll`.
  */
-const RE_URL = /(?:https?:\/\/|www\.)[^\s<>"'`\p{Cc}]+/giu;
+const RE_URL = /(?:https?:\/\/|www\.)(?:(?![,;|](?:https?:\/\/|www\.))[^\s<>"'`\p{Cc}\p{Cf}])+/giu;
 
-/** Esquemas URI que nunca devem virar link nem atalho do Maps. */
-const RE_ESQUEMA_NAO_HTTP = /^(?:javascript|vbscript|data|file|blob|mailto|tel|ftp):/i;
+/** Qualquer menção a prefixo de URL (mesmo malformada), para nunca virar busca no Maps. */
+const RE_CANDIDATO_URL = /(?:https?:\/\/|www\.)/i;
+
+/**
+ * Esquemas URI que nunca devem virar link nem atalho do Maps.
+ * Para `data:` e `tel:`, exige ausência de espaço após `:` para não bloquear rótulos em português
+ * como `"Data: 12/11 — https://..."` ou `"Tel: (11) 3333-4444 — Rua X, 10"`.
+ */
+const RE_ESQUEMA_NAO_HTTP =
+  /^(?:(?:javascript|vbscript|file|blob|mailto|ftp):|(?:data|tel):(?!\s))/i;
 
 /** Esquemas perigosos imediatamente antes de uma URL candidata (ex.: `javascript:https://...`). */
 const RE_PREFIXO_PERIGOSO = /(?:javascript|vbscript|data):$/i;
@@ -87,15 +96,27 @@ const RE_TERMOS_IGNORADOS = new RegExp(
   ].join("|"),
 );
 
+/** Logradouros comuns (texto normalizado). */
+const RE_LOGRADOURO =
+  /\b(?:rua|av|avenida|travessa|tv|alameda|praca|pca|pc|largo|rodovia|rod|estrada|estr|ladeira|viaduto|quadra|setor|sqn|sqs|shn|shs|cln|cls|qnm|qnn|cep)\b/;
+
+/** Tipos comuns de locais físicos de prova (texto normalizado). */
+const RE_LOCAL_FISICO =
+  /\b(?:escola|colegio|universidade|faculdade|instituto|campus|forum|tribunal|auditorio|ginasio|pavilhao|teatro|parque|estadio|shopping|edificio|predio|palacio|centro de convencoes|centro de eventos)\b/;
+
 /**
- * Logradouros e tipos comuns de locais físicos de prova (texto normalizado), usados quando o
- * endereço não contém dígito nem vírgula (ex.: "Av. Paulista", "Universidade de São Paulo").
+ * Elementos não geográficos (datas, horários, prazos, ordinais e termos de prova/edital) removidos
+ * antes de usar dígitos ou vírgulas como sinal de endereço.
  */
-const RE_INDICADOR_ENDERECO = new RegExp(
+const RE_RUIDO_NAO_ENDERECO = new RegExp(
   [
-    "\\b(?:rua|av|avenida|travessa|alameda|praca|largo|rodovia|estrada|ladeira|viaduto|quadra|setor|sqn|sqs|shn|shs|cln|cls|qnm|qnn|cep)\\b",
-    "\\b(?:escola|colegio|universidade|faculdade|instituto|campus|forum|tribunal|auditorio|ginasio|pavilhao|teatro|parque|estadio|shopping|edificio|predio|palacio|centro de convencoes)\\b",
+    "\\b\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?\\b",
+    "\\b\\d{1,2}(?:h(?:\\d{2})?|:\\d{2})\\b",
+    "\\b\\d+\\s*(?:dias?|semanas?|mes(?:es)?|anos?|horas?|minutos?)\\b",
+    "\\b(?:fase|etapa|turno|edital|prova|sala)\\b(?:\\s*(?:n\\.?\\s*[ºo°]\\.?\\s*|n\\.\\s*)?\\d+(?:[ªº°]|\\/\\d+)?)?",
+    "\\b\\d+\\s*[ªº°]",
   ].join("|"),
+  "g",
 );
 
 /** Sufixo de UF após hífen/traço/barra (ex.: "Brasília - DF", "São Paulo/SP"). */
@@ -147,7 +168,7 @@ function ehHostnameValido(hostname: string, exigeSubdominioWww: boolean): boolea
  */
 export function normalizarUrlHttp(candidato: string): string | null {
   const limpo = candidato.trim();
-  if (limpo === "" || /[\s\p{Cc}]/u.test(limpo)) return null;
+  if (limpo === "" || /[\s\p{Cc}\p{Cf}]/u.test(limpo)) return null;
   const ehWww = /^www\./i.test(limpo);
   const comEsquema = ehWww
     ? `https://${limpo}`
@@ -205,20 +226,34 @@ export function segmentarTextoComLinks(texto: string): SegmentoTexto[] {
 
 /**
  * Heurística para decidir se um local sem URL parece um endereço físico digno de atalho no
- * Google Maps. Rejeita esquemas URI não-HTTP e termos virtuais/indefinidos ("Online", "A definir",
- * "Site da banca"…), e exige ao menos um sinal de endereço: dígito, vírgula, sufixo de UF ou
- * palavra-chave de logradouro/local físico.
+ * Google Maps. Rejeita esquemas URI não-HTTP, candidatos a URL e termos virtuais/indefinidos
+ * ("Online", "A definir", "Site da banca"…) quando não houver logradouro+número, e exige ao menos
+ * um sinal de endereço (logradouro, local físico, sufixo de UF, número ou vírgula fora de ruído
+ * como datas/horários/ordinais/etapas).
  */
 export function pareceEndereco(texto: string): boolean {
   const aparado = texto.trim();
   if (aparado.length < 3) return false;
   if (RE_ESQUEMA_NAO_HTTP.test(aparado)) return false;
+  if (RE_CANDIDATO_URL.test(aparado)) return false;
 
   const norm = normalizarTexto(aparado);
   if (norm.length < 3) return false;
-  if (RE_TERMOS_IGNORADOS.test(norm)) return false;
 
-  return /\d|,/.test(norm) || RE_INDICADOR_ENDERECO.test(norm) || RE_SUFIXO_UF.test(norm);
+  const semRuido = norm.replace(RE_RUIDO_NAO_ENDERECO, " ");
+  const temLogradouro = RE_LOGRADOURO.test(norm);
+  const temNumeroUtil = /\d/.test(semRuido);
+  const temLogradouroComNumero = temLogradouro && temNumeroUtil;
+
+  if (!temLogradouroComNumero && RE_TERMOS_IGNORADOS.test(norm)) return false;
+
+  return (
+    temLogradouro ||
+    RE_LOCAL_FISICO.test(norm) ||
+    RE_SUFIXO_UF.test(norm) ||
+    temNumeroUtil ||
+    /[a-z0-9]\s*,\s*[a-z0-9]/.test(semRuido)
+  );
 }
 
 /**
@@ -226,21 +261,23 @@ export function pareceEndereco(texto: string): boolean {
  * 1. URL inteira (`http://`, `https://` ou `www.`) → link direto.
  * 2. Texto com uma ou mais URLs no meio → texto segmentado com links.
  * 3. Endereço físico (heurística {@link pareceEndereco}) → atalho para o Google Maps.
- * 4. Qualquer outro valor ("Online", "A definir", `javascript:…`, etc.) → texto puro.
+ * 4. Qualquer outro valor ("Online", "A definir", `javascript:…`, URL inválida, etc.) → texto puro.
  */
 export function classificarLocal(local: string): ClassificacaoLocal {
   const aparado = local.trim();
   if (aparado === "") return { tipo: "texto", texto: "" };
   if (RE_ESQUEMA_NAO_HTTP.test(aparado)) return { tipo: "texto", texto: aparado };
 
-  const hrefDireto = normalizarUrlHttp(aparado);
-  if (hrefDireto) {
-    return { tipo: "url", texto: aparado, href: hrefDireto };
-  }
-
   const segmentos = segmentarTextoComLinks(aparado);
+  if (segmentos.length === 1 && segmentos[0]?.tipo === "link") {
+    return { tipo: "url", texto: segmentos[0].texto, href: segmentos[0].href };
+  }
   if (segmentos.some((s) => s.tipo === "link")) {
     return { tipo: "texto-com-links", segmentos };
+  }
+
+  if (RE_CANDIDATO_URL.test(aparado)) {
+    return { tipo: "texto", texto: aparado };
   }
 
   if (pareceEndereco(aparado)) {

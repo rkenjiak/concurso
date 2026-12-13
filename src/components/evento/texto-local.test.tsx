@@ -43,19 +43,33 @@ describe("TextoLocal", () => {
     expect(html).toContain('title="https://banca.org/inscricao"');
     expect(html).toContain("truncate");
 
-    const htmlWww = renderToStaticMarkup(<TextoLocal valor="www.cebraspe.org.br/concursos" />);
-    expect(htmlWww).toContain('href="https://www.cebraspe.org.br/concursos"');
-    expect(htmlWww).toContain("www.cebraspe.org.br/concursos");
+    const htmlSemTruncar = renderToStaticMarkup(<TextoLocal valor="https://banca.org/inscricao" />);
+    expect(htmlSemTruncar).toContain('href="https://banca.org/inscricao"');
+    expect(htmlSemTruncar).toContain('target="_blank"');
+    expect(htmlSemTruncar).toContain('rel="noopener noreferrer"');
+    expect(htmlSemTruncar).toContain("wrap-anywhere");
+    expect(htmlSemTruncar).toContain("max-md:min-h-11");
+    expect(htmlSemTruncar).not.toContain("truncate");
+
+    const htmlMaiuscula = renderToStaticMarkup(<TextoLocal valor="HTTPS://Banca.org/Prova" />);
+    expect(htmlMaiuscula).toContain('href="https://Banca.org/Prova"');
+    expect(htmlMaiuscula).toContain("HTTPS://Banca.org/Prova");
+
+    const htmlWww = renderToStaticMarkup(<TextoLocal valor="WWW.CEBRASPE.ORG.BR/concursos" />);
+    expect(htmlWww).toContain('href="https://WWW.CEBRASPE.ORG.BR/concursos"');
+    expect(htmlWww).toContain("WWW.CEBRASPE.ORG.BR/concursos");
   });
 
-  it("linkifica somente o trecho da URL em texto misto e preserva title completo ao truncar", () => {
+  it("linkifica somente o trecho da URL em texto misto com line-clamp-2 e title ao truncar", () => {
     const valor = "Online — https://banca.org/inscricao";
     const html = renderToStaticMarkup(<TextoLocal valor={valor} truncar />);
     expect(html).toContain(`title="${valor}"`);
     expect(html).toContain("Online — ");
     expect(html).toContain('href="https://banca.org/inscricao"');
     expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain("truncate");
+    expect(html).toContain("line-clamp-2");
+    expect(html).toContain("wrap-anywhere");
+    expect(html).not.toContain("truncate");
   });
 
   it("gera atalho do Google Maps com aria-label descritivo e title para endereços físicos", () => {
@@ -69,6 +83,10 @@ describe("TextoLocal", () => {
     expect(html).toContain(`aria-label="Abrir ${endereco} no Google Maps (nova aba)"`);
     expect(html).toContain(`title="${endereco}"`);
     expect(html).toContain("truncate");
+
+    const htmlSemTruncar = renderToStaticMarkup(<TextoLocal valor={endereco} />);
+    expect(htmlSemTruncar).toContain("max-md:min-h-11");
+    expect(htmlSemTruncar).not.toContain("truncate");
   });
 
   it("não cria link nem atalho do Maps para termos ignorados ou javascript:", () => {
@@ -92,6 +110,14 @@ describe("TextoComLinks", () => {
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain("\nSala: ");
     expect(html).not.toContain('href="javascript:');
+  });
+
+  it("linkifica URLs coladas por vírgula na observação", () => {
+    const html = renderToStaticMarkup(
+      <TextoComLinks texto="Links: https://banca.org,https://outra.org" />,
+    );
+    expect(html).toContain('href="https://banca.org"');
+    expect(html).toContain('href="https://outra.org"');
   });
 });
 

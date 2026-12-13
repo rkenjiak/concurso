@@ -129,6 +129,9 @@ describe("segmentarTextoComLinks", () => {
     expect(segmentarTextoComLinks("javascript:www.evil.test")).toEqual([
       { tipo: "texto", texto: "javascript:www.evil.test" },
     ]);
+    expect(segmentarTextoComLinks("JavaScript :https://evil.test")).toEqual([
+      { tipo: "texto", texto: "JavaScript :https://evil.test" },
+    ]);
     expect(segmentarTextoComLinks("contato@www.banca.org e abcwww.banca.org")).toEqual([
       { tipo: "texto", texto: "contato@www.banca.org e abcwww.banca.org" },
     ]);
@@ -157,13 +160,25 @@ describe("pareceEndereco", () => {
       "Rua Casa Branca, 50",
       "Pça da Sé",
       "Pç. da Sé",
+      "Pc. da Sé",
+      "Pc da Sé 5",
       "Estr. do Coco",
       "Rod. Anhanguera",
       "Tv. do Ouvidor",
+      "Tv. São José, 10",
+      "Tv São José, 10",
       "Centro de Eventos do Ceará",
       "Rua Teams, 10",
       "Escola Online Ltda, Rua X 10",
       "Tel: (11) 3333-4444 — Rua X, 10",
+      "Tel:(11) 3333-4444 — Rua X, 10",
+      "Av. Paulista, 1000 - São Paulo/SP",
+      "SQN 210 Bloco A",
+      "Rua X, 10, sala 3",
+      "Escola Estadual Y - Prova 2",
+      "BR-101, km 10",
+      "Quadra 5, Lote 3",
+      "São Paulo, SP",
     ]) {
       expect(pareceEndereco(endereco), endereco).toBe(true);
     }
@@ -207,12 +222,28 @@ describe("pareceEndereco", () => {
       "Até 10/12",
       "Em até 30 dias",
       "Manhã, 8h",
+      "Manhã, tarde",
+      "Objetiva, discursiva",
+      "Presencial, nas capitais",
+      "Tarde, noite",
+      "PC do candidato",
+      "PC do candidato — 2ª fase",
+      "TV Cultura",
+      "TV Cultura (sala 3)",
+      "No PC.",
+      "Ver na TV.",
       "Data: 12/11",
+      "Data:12/11",
       "javascript:alert(1)",
       "javascript: alert(1)",
+      "JavaScript :alert(1)",
+      "vbscript :msgbox(1)",
       "data:text/html,123",
+      "data: text/html,<script>alert(1)</script>",
       "mailto:contato@banca.org",
       "tel:+551133334444",
+      "tel:1133334444",
+      "tel: +55 11 3333",
       "http://300.1.1.1",
       "https://banca.org:99999",
     ]) {
@@ -245,23 +276,22 @@ describe("classificarLocal", () => {
     });
   });
 
-  it("apara pontuação final e caracteres invisíveis (Cf) quando o local inteiro é URL", () => {
-    for (const sufixo of [".", ",", ")", ").", "'", "\u200B"]) {
+  it("apara pontuação final e caracteres invisíveis (Cf) e devolve url quando o local inteiro é URL", () => {
+    for (const sufixo of [".", ",", ")", ").", "'", "\u200B", "\u200B."]) {
       expect(classificarLocal(`https://banca.org/inscricao${sufixo}`), sufixo).toEqual({
-        tipo: "texto-com-links",
-        segmentos: [
-          {
-            tipo: "link",
-            texto: "https://banca.org/inscricao",
-            href: "https://banca.org/inscricao",
-          },
-          { tipo: "texto", texto: sufixo },
-        ],
+        tipo: "url",
+        texto: "https://banca.org/inscricao",
+        href: "https://banca.org/inscricao",
       });
     }
+    expect(classificarLocal("www.banca.org/inscricao.")).toEqual({
+      tipo: "url",
+      texto: "www.banca.org/inscricao",
+      href: "https://www.banca.org/inscricao",
+    });
   });
 
-  it("não confunde rótulos Data: e Tel: com esquemas URI não-HTTP", () => {
+  it("não confunde rótulos Data: e Tel: (com ou sem espaço) com esquemas URI não-HTTP", () => {
     expect(classificarLocal("Data: 12/11 — https://banca.org/sala")).toEqual({
       tipo: "texto-com-links",
       segmentos: [
@@ -269,10 +299,22 @@ describe("classificarLocal", () => {
         { tipo: "link", texto: "https://banca.org/sala", href: "https://banca.org/sala" },
       ],
     });
+    expect(classificarLocal("Data:12/11 — https://banca.org/sala")).toEqual({
+      tipo: "texto-com-links",
+      segmentos: [
+        { tipo: "texto", texto: "Data:12/11 — " },
+        { tipo: "link", texto: "https://banca.org/sala", href: "https://banca.org/sala" },
+      ],
+    });
     expect(classificarLocal("Tel: (11) 3333-4444 — Rua X, 10")).toEqual({
       tipo: "endereco",
       texto: "Tel: (11) 3333-4444 — Rua X, 10",
       hrefMaps: urlGoogleMaps("Tel: (11) 3333-4444 — Rua X, 10"),
+    });
+    expect(classificarLocal("Tel:(11) 3333-4444 — Rua X, 10")).toEqual({
+      tipo: "endereco",
+      texto: "Tel:(11) 3333-4444 — Rua X, 10",
+      hrefMaps: urlGoogleMaps("Tel:(11) 3333-4444 — Rua X, 10"),
     });
   });
 
@@ -334,6 +376,23 @@ describe("classificarLocal", () => {
       tipo: "texto",
       texto: "javascript:https://banca.org",
     });
+    for (const perigoso of [
+      "data: text/html,<script>alert(1)</script>",
+      "tel: +55 11 3333",
+      "tel:+551133334444",
+      "tel:1133334444",
+      "JavaScript :alert(1)",
+      "vbscript :msgbox(1)",
+      "file:///etc/passwd",
+      "blob:https://banca.org/123",
+      "mailto:contato@banca.org",
+      "ftp://arquivos.banca.org",
+    ]) {
+      expect(classificarLocal(perigoso), perigoso).toEqual({
+        tipo: "texto",
+        texto: perigoso,
+      });
+    }
     expect(classificarLocal("   ")).toEqual({ tipo: "texto", texto: "" });
   });
 });

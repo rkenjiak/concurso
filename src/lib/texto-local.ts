@@ -31,14 +31,20 @@ const RE_CANDIDATO_URL = /(?:https?:\/\/|www\.)/i;
 
 /**
  * Esquemas URI que nunca devem virar link nem atalho do Maps.
- * Para `data:` e `tel:`, exige ausência de espaço após `:` para não bloquear rótulos em português
- * como `"Data: 12/11 — https://..."` ou `"Tel: (11) 3333-4444 — Rua X, 10"`.
+ * - `javascript` e `vbscript`: bloqueados mesmo com espaço antes de `:`.
+ * - `data:`: bloqueado quando traz MIME (ou `;`/`,`) logo após `:`, preservando rótulos como
+ *   `"Data: 12/11 — https://..."` e `"Data:12/11 — https://..."`.
+ * - `tel:`: bloqueado quando traz `+`/dígito sem espaço, `+` com espaço ou apenas telefone,
+ *   preservando rótulos como `"Tel: (11) 3333-4444 — Rua X, 10"` e `"Tel:(11) 3333-4444 — Rua X, 10"`.
  */
 const RE_ESQUEMA_NAO_HTTP =
-  /^(?:(?:javascript|vbscript|file|blob|mailto|ftp):|(?:data|tel):(?!\s))/i;
+  /^(?:(?:javascript|vbscript)\s*:|(?:file|blob|mailto|ftp):|data:\s*(?:[a-z]+\/[\w.+-]+)?[;,]|tel:(?:\+?\d|\s*\+\d|\s*\+?[\d\s().-]+$))/i;
 
 /** Esquemas perigosos imediatamente antes de uma URL candidata (ex.: `javascript:https://...`). */
-const RE_PREFIXO_PERIGOSO = /(?:javascript|vbscript|data):$/i;
+const RE_PREFIXO_PERIGOSO = /(?:(?:javascript|vbscript)\s*:|data:)$/i;
+
+/** Sufixo residual composto apenas de pontuação ou caracteres invisíveis de formatação (`Cf`). */
+const RE_APENAS_PONTUACAO_OU_CF = /^[\p{P}\p{Cf}]+$/u;
 
 /** Pontuação comum no fim de frases que não faz parte da URL. */
 const PONTUACAO_FINAL = new Set([".", ",", ";", ":", "!", "?", "…", '"', "'", "»", "”", "’"]);
@@ -96,9 +102,18 @@ const RE_TERMOS_IGNORADOS = new RegExp(
   ].join("|"),
 );
 
-/** Logradouros comuns (texto normalizado). */
+/** Logradouros comuns sem ambiguidade com siglas (texto normalizado). */
 const RE_LOGRADOURO =
-  /\b(?:rua|av|avenida|travessa|tv|alameda|praca|pca|pc|largo|rodovia|rod|estrada|estr|ladeira|viaduto|quadra|setor|sqn|sqs|shn|shs|cln|cls|qnm|qnn|cep)\b/;
+  /\b(?:rua|av|avenida|travessa|alameda|praca|pca|largo|rodovia|rod|estrada|estr|ladeira|viaduto|quadra|setor|sqn|sqs|shn|shs|cln|cls|qnm|qnn|cep)\b/;
+
+/**
+ * Abreviações curtas de logradouro (`pc`/`pç` = praça, `tv` = travessa) que colidem com "PC" e
+ * "TV": só valem com ponto seguido de nome/número (ex.: `"Pc. da Sé"`, `"Tv. do Ouvidor"`) ou
+ * seguidas de nome e número sem ruído (ex.: `"Pc da Sé 5"`, `"Tv São José, 10"`).
+ */
+const RE_LOGRADOURO_ABREV_COM_PONTO = /\b(?:pc|tv)\.\s+[a-z0-9]/;
+const RE_LOGRADOURO_ABREV_COM_NUMERO =
+  /\b(?:pc|tv)\s+[a-z][a-z\s'-]*,?\s*(?:n\.?\s*[ºo°]?\.?\s*)?\d+/;
 
 /** Tipos comuns de locais físicos de prova (texto normalizado). */
 const RE_LOCAL_FISICO =
@@ -119,9 +134,9 @@ const RE_RUIDO_NAO_ENDERECO = new RegExp(
   "g",
 );
 
-/** Sufixo de UF após hífen/traço/barra (ex.: "Brasília - DF", "São Paulo/SP"). */
+/** Sufixo de UF após hífen, traço, barra ou vírgula (ex.: "Brasília - DF", "São Paulo/SP", "Curitiba, PR"). */
 const RE_SUFIXO_UF =
-  /(?:-|—|–|\/)\s*(?:ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)$/;
+  /[a-z0-9]\s*(?:-|—|–|\/|,)\s*(?:ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)$/;
 
 function contarCaractere(texto: string, alvo: string): number {
   let total = 0;
@@ -228,8 +243,8 @@ export function segmentarTextoComLinks(texto: string): SegmentoTexto[] {
  * Heurística para decidir se um local sem URL parece um endereço físico digno de atalho no
  * Google Maps. Rejeita esquemas URI não-HTTP, candidatos a URL e termos virtuais/indefinidos
  * ("Online", "A definir", "Site da banca"…) quando não houver logradouro+número, e exige ao menos
- * um sinal de endereço (logradouro, local físico, sufixo de UF, número ou vírgula fora de ruído
- * como datas/horários/ordinais/etapas).
+ * um sinal de endereço (logradouro, local físico, sufixo de UF ou número fora de ruído como
+ * datas/horários/ordinais/etapas).
  */
 export function pareceEndereco(texto: string): boolean {
   const aparado = texto.trim();
@@ -241,19 +256,16 @@ export function pareceEndereco(texto: string): boolean {
   if (norm.length < 3) return false;
 
   const semRuido = norm.replace(RE_RUIDO_NAO_ENDERECO, " ");
-  const temLogradouro = RE_LOGRADOURO.test(norm);
+  const temLogradouro =
+    RE_LOGRADOURO.test(norm) ||
+    RE_LOGRADOURO_ABREV_COM_PONTO.test(norm) ||
+    RE_LOGRADOURO_ABREV_COM_NUMERO.test(semRuido);
   const temNumeroUtil = /\d/.test(semRuido);
   const temLogradouroComNumero = temLogradouro && temNumeroUtil;
 
   if (!temLogradouroComNumero && RE_TERMOS_IGNORADOS.test(norm)) return false;
 
-  return (
-    temLogradouro ||
-    RE_LOCAL_FISICO.test(norm) ||
-    RE_SUFIXO_UF.test(norm) ||
-    temNumeroUtil ||
-    /[a-z0-9]\s*,\s*[a-z0-9]/.test(semRuido)
-  );
+  return temLogradouro || RE_LOCAL_FISICO.test(norm) || RE_SUFIXO_UF.test(norm) || temNumeroUtil;
 }
 
 /**
@@ -269,8 +281,16 @@ export function classificarLocal(local: string): ClassificacaoLocal {
   if (RE_ESQUEMA_NAO_HTTP.test(aparado)) return { tipo: "texto", texto: aparado };
 
   const segmentos = segmentarTextoComLinks(aparado);
-  if (segmentos.length === 1 && segmentos[0]?.tipo === "link") {
-    return { tipo: "url", texto: segmentos[0].texto, href: segmentos[0].href };
+  const primeiro = segmentos[0];
+  const segundo = segmentos[1];
+  if (
+    primeiro?.tipo === "link" &&
+    (segmentos.length === 1 ||
+      (segmentos.length === 2 &&
+        segundo?.tipo === "texto" &&
+        RE_APENAS_PONTUACAO_OU_CF.test(segundo.texto)))
+  ) {
+    return { tipo: "url", texto: primeiro.texto, href: primeiro.href };
   }
   if (segmentos.some((s) => s.tipo === "link")) {
     return { tipo: "texto-com-links", segmentos };

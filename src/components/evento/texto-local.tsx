@@ -82,14 +82,40 @@ export function TextoLocal({ valor, truncar = false }: TextoLocalProps) {
   }
 
   if (classificado.tipo === "texto-com-links") {
-    const aparado = valor.trim();
+    if (truncar) {
+      const aparado = valor.trim();
+      const linksUnicos: Extract<SegmentoTexto, { tipo: "link" }>[] = [];
+      const vistos = new Set<string>();
+      for (const seg of classificado.segmentos) {
+        if (seg.tipo === "link" && !vistos.has(seg.href)) {
+          vistos.add(seg.href);
+          linksUnicos.push(seg);
+        }
+      }
+      return (
+        <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+          <span className="min-w-0 truncate" title={aparado}>
+            {aparado}
+          </span>
+          {linksUnicos.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={link.texto}
+              aria-label={`Abrir ${link.texto} (nova aba)`}
+              className="inline-flex shrink-0 items-center justify-center rounded-sm p-1 text-primary transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-ring max-md:-my-2 max-md:min-h-11 max-md:min-w-11"
+            >
+              <ExternalLink className="size-3.5" aria-hidden />
+            </a>
+          ))}
+        </span>
+      );
+    }
+
     return (
-      <span
-        title={truncar ? aparado : undefined}
-        className={truncar ? "line-clamp-2 min-w-0 wrap-anywhere" : "min-w-0 wrap-anywhere"}
-      >
-        {renderizarSegmentos(classificado.segmentos)}
-      </span>
+      <span className="min-w-0 wrap-anywhere">{renderizarSegmentos(classificado.segmentos)}</span>
     );
   }
 

@@ -58,18 +58,74 @@ describe("TextoLocal", () => {
     const htmlWww = renderToStaticMarkup(<TextoLocal valor="WWW.CEBRASPE.ORG.BR/concursos" />);
     expect(htmlWww).toContain('href="https://WWW.CEBRASPE.ORG.BR/concursos"');
     expect(htmlWww).toContain("WWW.CEBRASPE.ORG.BR/concursos");
+
+    const htmlComPonto = renderToStaticMarkup(
+      <TextoLocal valor="https://banca.org/inscricao." truncar />,
+    );
+    expect(htmlComPonto).toContain('href="https://banca.org/inscricao"');
+    expect(htmlComPonto).toContain('title="https://banca.org/inscricao"');
+    expect(htmlComPonto).toContain("max-md:min-h-11");
+    expect(htmlComPonto).toContain("<svg");
   });
 
-  it("linkifica somente o trecho da URL em texto misto com line-clamp-2 e title ao truncar", () => {
+  it("trunca texto misto mantendo links fora do container truncado e linkifica inline sem truncar", () => {
     const valor = "Online — https://banca.org/inscricao";
     const html = renderToStaticMarkup(<TextoLocal valor={valor} truncar />);
     expect(html).toContain(`title="${valor}"`);
-    expect(html).toContain("Online — ");
+    expect(html).toContain("Online — https://banca.org/inscricao");
     expect(html).toContain('href="https://banca.org/inscricao"');
     expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain("line-clamp-2");
-    expect(html).toContain("wrap-anywhere");
-    expect(html).not.toContain("truncate");
+    expect(html).toContain('aria-label="Abrir https://banca.org/inscricao (nova aba)"');
+    expect(html).toContain("focus-visible:outline-2");
+    expect(html).toContain("max-md:min-h-11");
+    expect(html).toContain("max-md:min-w-11");
+    expect(html).toContain("truncate");
+    expect(html).not.toContain("line-clamp-");
+
+    const htmlSemTruncar = renderToStaticMarkup(<TextoLocal valor={valor} />);
+    expect(htmlSemTruncar).toContain("Online — ");
+    expect(htmlSemTruncar).toContain('href="https://banca.org/inscricao"');
+    expect(htmlSemTruncar).toContain("wrap-anywhere");
+    expect(htmlSemTruncar).not.toContain("truncate");
+    expect(htmlSemTruncar).not.toContain("line-clamp-");
+  });
+
+  it("nunca coloca <a> dentro de um container com truncate ou line-clamp no modo truncar", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+
+    const valores = [
+      "https://banca.org/inscricao",
+      "https://banca.org/inscricao.",
+      "Rua das Flores, 123 - Centro",
+      "Escola Estadual Professor Fulano de Tal, Rua das Acácias 123, Bairro Jardim — inscrição e ensalamento em https://banca.org/ensalamento-final",
+      "Inscrição em https://banca.org/inscricao e edital em www.banca.org/edital",
+    ];
+
+    try {
+      for (const valor of valores) {
+        act(() => root.render(<TextoLocal valor={valor} truncar />));
+        const links = Array.from(container.querySelectorAll("a"));
+        expect(links.length, valor).toBeGreaterThan(0);
+
+        for (const link of links) {
+          let atual: Element | null = link;
+          while (atual && atual !== container) {
+            const classes = Array.from(atual.classList);
+            expect(classes, `${valor} (${atual.tagName})`).not.toContain("truncate");
+            expect(
+              classes.some((c) => c.startsWith("line-clamp-")),
+              `${valor} (${atual.tagName})`,
+            ).toBe(false);
+            atual = atual.parentElement;
+          }
+        }
+      }
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
   });
 
   it("gera atalho do Google Maps com aria-label descritivo e title para endereços físicos", () => {

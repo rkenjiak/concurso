@@ -298,8 +298,7 @@ export function contarOcultos(grupos: GruposPrazos<EventoPrazo, ConcursoPrazo>):
 
 /** Prazo identificado pela chave da lista: evento cadastrado ou validade derivada do concurso. */
 export type AlvoPrazo =
-  | { tipo: "evento"; eventoId: number }
-  | { tipo: "validade"; concursoId: number };
+  { tipo: "evento"; eventoId: number } | { tipo: "validade"; concursoId: number };
 
 /** Interpreta a {@link Prazo.chave} (`evento-<id>` / `validade-<concursoId>`); `null` se inválida. */
 export function lerChavePrazo(chave: unknown): AlvoPrazo | null {

@@ -7,6 +7,21 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [2.12.1] - 2026-12-24
+
+### Segurança
+
+- **Next.js 16.5.2** (Dependabot, PR #148): corrige falhas de severidade alta e moderada, entre elas
+  vazamento de credenciais da plataforma via redirects de Server Actions, bypass de autorização no
+  proxy com parâmetros de query duplicados, XSS via prefetch de links entre origens e negação de
+  serviço em Route Handlers com streaming e na otimização de imagens.
+
+### Alterado
+
+- **Dependências atualizadas** (Dependabot, PR #148): `@hookform/resolvers` 7.0.21, `lucide-react`
+  1.93.0, `tw-animate-css` 1.5.0, `@biomejs/biome` 2.6.11, `@playwright/test` 1.66.0, `@types/node`
+  24.19.5, `@types/react` 19.3.4 e `tsx` 4.23.16.
+
 ## [2.12.0] - 2026-12-13
 
 ### Adicionado

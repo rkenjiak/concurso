@@ -10,8 +10,7 @@
 import { normalizarTexto } from "./normalize";
 
 export type SegmentoTexto =
-  | { tipo: "texto"; texto: string }
-  | { tipo: "link"; texto: string; href: string };
+  { tipo: "texto"; texto: string } | { tipo: "link"; texto: string; href: string };
 
 export type ClassificacaoLocal =
   | { tipo: "url"; texto: string; href: string }

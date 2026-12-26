@@ -7,6 +7,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Corrigido
+
+- **Conexões MCP presas até o timeout** (#152): o servidor deixa de anunciar `listChanged` para
+  ferramentas, recursos e prompts, que são fixos. Antes, clientes como o Claude Code abriam em
+  `/api/mcp` um canal de notificações que nunca recebia nada e só terminava no limite de 300 s da
+  Vercel.
+
 ## [2.12.1] - 2026-12-24
 
 ### Segurança

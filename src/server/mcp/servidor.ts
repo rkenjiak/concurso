@@ -98,7 +98,16 @@ function registrarChamadasNoLog(servidor: McpServer, usuarioId: number): void {
 export function criarServidorMcp({ db, usuarioId, aoAlterar }: OpcoesServidorMcp): McpServer {
   const servidor = new McpServer(
     { name: "concurso", title: "Concursos", version: versao },
-    { instructions: INSTRUCOES },
+    {
+      instructions: INSTRUCOES,
+      // Listas fixas: com `listChanged` (padrão do SDK), o cliente abre um `subscriptions/listen` que
+      // nunca recebe nada e segura a função até o timeout da Vercel (#152).
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false },
+        prompts: { listChanged: false },
+      },
+    },
   );
   registrarChamadasNoLog(servidor, usuarioId);
 

@@ -384,10 +384,13 @@ Antes do primeiro `pnpm e2e`, instale o navegador: `pnpm exec playwright install
 - `master`: só versões liberadas (tags `vX.Y.Z`); `develop`: integração.
 - `feature/<nome>` a partir de `develop`, com PR de volta para `develop`.
 - `release/X.Y.Z` a partir de `develop` (versão no `package.json` + `CHANGELOG.md`), PR para
-  `master`, tag e PR da mesma `release/*` de volta para `develop`; `hotfix/<nome>` a partir de `master`.
+  `master`; `hotfix/<nome>` a partir de `master`, também com versão e changelog atualizados.
+- O merge na `master` (sempre **merge commit**, nunca squash) libera a versão sozinho: cria a tag
+  `vX.Y.Z`, publica a GitHub Release com as notas do changelog e leva a `master` de volta para a
+  `develop`. Se o job da volta falhar por conflito (comum em hotfix, no `CHANGELOG.md`), mescle a
+  `master` em uma `feature/*` criada da `develop` e abra um PR com merge commit.
 - PRs exigem CI verde (Biome, tipos, testes, build, e2e e imagem Docker); PRs para `master` só
-  de `release/*` ou `hotfix/*`. Commits no estilo Conventional Commits; mudanças registradas em
-  `CHANGELOG.md` (seção `Unreleased`). A tag `vX.Y.Z` publica a GitHub Release com as notas do
-  changelog.
+  de `release/*` ou `hotfix/*`, com versão inédita e seção preenchida no changelog. Commits no estilo Conventional Commits; mudanças registradas em
+  `CHANGELOG.md` (seção `Unreleased`).
 
 Created in [T3 Code](https://t3.codes).

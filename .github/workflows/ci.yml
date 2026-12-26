@@ -5,6 +5,8 @@ on:
     branches: [develop, master]
   push:
     branches: [develop, master]
+  # Disparado pelo release.yml quando a volta para a develop cria um merge novo.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -148,3 +150,22 @@ jobs:
               exit 1
               ;;
           esac
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Antes do merge: depois dele o release.yml já publica a versão.
+      - name: Conferir versão, CHANGELOG e tag
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          node scripts/release.ts conferir "$HEAD_REF"
+          TAG="v$(node scripts/release.ts versao)"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
+            echo "::error::A tag $TAG já existe: atualize a versão no package.json."
+            exit 1
+          fi

@@ -7,12 +7,20 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [2.12.2] - 2026-12-26
+
 ### Corrigido
 
-- **Conexões MCP presas até o timeout** (#152): o servidor deixa de anunciar `listChanged` para
+- **Conexões MCP presas até o timeout** (#152, PR #153): o servidor deixa de anunciar `listChanged` para
   ferramentas, recursos e prompts, pois nunca envia esses avisos. Antes, clientes como o Claude Code
   abriam em `/api/mcp` um canal de notificações que não recebia nada e só terminava no limite de
   300 s da Vercel.
+
+### Alterado
+
+- **Dependências atualizadas** (Dependabot, PR #151): `next` 16.5.3, `@modelcontextprotocol/server` e
+  `@modelcontextprotocol/client` 2.6.0, `@hookform/resolvers` 7.0.26, `lucide-react` 1.96.0,
+  `radix-ui` 1.9.1, `react-hook-form` 7.94.0, `@biomejs/biome` 2.6.12 e `@playwright/test` 1.66.1.
 
 ## [2.12.1] - 2026-12-24
 

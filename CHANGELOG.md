@@ -7,9 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [2.12.3] - 2026-12-26
+
 ### Alterado
 
-- **Release automática no merge** (interno): mesclar `release/*` ou `hotfix/*` na `master` cria a tag,
+- **Release automática no merge** (interno, PR #156): mesclar `release/*` ou `hotfix/*` na `master` cria a tag,
   publica a GitHub Release e atualiza a `develop`. O CI do PR confere antes a versão e o changelog.
 
 ## [2.12.2] - 2026-12-26

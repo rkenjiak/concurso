@@ -1,40 +1,109 @@
 name: Release
 
+# O merge de release/* ou hotfix/* na master libera a versão do package.json: tag vX.Y.Z, GitHub
+# Release com as notas do CHANGELOG e volta da master para a develop. Cada etapa confere o que já
+# foi feito, então reexecutar depois de uma falha é seguro.
 on:
   push:
-    tags: ["v*.*.*"]
+    branches: [master]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
-    name: Criar GitHub Release
+    name: Tag e GitHub Release
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      - name: Extrair notas do CHANGELOG
-        env:
-          TAG: ${{ github.ref_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Versão e notas
         run: |
-          VERSAO="${TAG#v}"
-          # Captura a seção "## [X.Y.Z]" até a próxima seção "## [".
-          awk -v v="$VERSAO" '
-            index($0, "## [" v "]") == 1 { dentro = 1; next }
-            dentro && /^## \[/ { exit }
-            dentro { print }
-          ' CHANGELOG.md > notas.md
-          if [ ! -s notas.md ]; then
-            echo "Seção [$VERSAO] não encontrada no CHANGELOG.md." > notas.md
-          fi
+          node scripts/release.ts notas > notas.md
+          echo "TAG=v$(node scripts/release.ts versao)" >> "$GITHUB_ENV"
           cat notas.md
+
+      - name: Criar tag
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            if [ "$(git rev-parse "$TAG^{commit}")" != "$GITHUB_SHA" ]; then
+              echo "::error::A tag $TAG já existe em outro commit: a versão do package.json não foi atualizada."
+              exit 1
+            fi
+            echo "A tag $TAG já existe neste commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
 
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
-          PRERELEASE=""
-          case "$TAG" in v0.*) PRERELEASE="--prerelease" ;; esac
-          gh release create "$TAG" --title "$TAG" --notes-file notas.md --verify-tag $PRERELEASE
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "A release $TAG já existe."
+            exit 0
+          fi
+          gh release create "$TAG" --title "$TAG" --notes-file notas.md --verify-tag
+
+  volta-develop:
+    name: Volta da master para a develop
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Mesclar e enviar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Nova tentativa se a develop avançar entre o fetch e o push.
+          for tentativa in 1 2 3; do
+            git fetch origin develop
+            git reset --hard origin/develop
+            if git merge-base --is-ancestor "$GITHUB_SHA" HEAD; then
+              echo "A develop já contém este commit da master."
+              exit 0
+            fi
+            # Avança direto (fast-forward) se a develop não tiver commits novos.
+            if ! git merge "$GITHUB_SHA" -m "chore: volta da master para a develop"; then
+              echo "::error::Conflito ao levar a master para a develop. Resolva à mão em uma feature/* criada da develop (git merge origin/master) e abra um PR com merge commit."
+              exit 1
+            fi
+            if git push origin HEAD:develop; then
+              # Push com GITHUB_TOKEN não dispara o CI. No fast-forward o commit já é testado na
+              # master; um merge novo precisa do próprio CI.
+              if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+                gh workflow run ci.yml --ref develop
+              fi
+              exit 0
+            fi
+            echo "Push recusado (tentativa $tentativa)."
+          done
+          echo "::error::Não foi possível atualizar a develop. Reexecute este job."
+          exit 1

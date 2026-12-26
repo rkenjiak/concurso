@@ -760,7 +760,7 @@ gitGraph
   checkout master
   merge release/1.3.0 id: "PR #56" tag: "v1.3.0"
   checkout develop
-  merge release/1.3.0 id: "PR #57"
+  merge master id: "volta automática"
 ```
 
 ```mermaid
@@ -768,8 +768,9 @@ flowchart LR
   PR["PR / push<br/>develop ou master"] --> CHK["check<br/>biome ci → pnpm typecheck → vitest --coverage → pnpm build"]
   CHK --> E2E["e2e<br/>Playwright"]
   CHK --> DKR["docker<br/>build da imagem + smoke test"]
-  PR --> POL["branch-policy<br/>PR p/ master só de release/* ou hotfix/*"]
-  TAG["tag vX.Y.Z"] --> REL["release.yml<br/>GitHub Release com notas do CHANGELOG"]
+  PR --> POL["branch-policy<br/>PR p/ master só de release/* ou hotfix/*,<br/>com versão inédita e CHANGELOG"]
+  MRG["merge na master"] --> REL["release.yml<br/>tag vX.Y.Z + GitHub Release com notas do CHANGELOG"]
+  REL --> VOL["release.yml<br/>volta da master para a develop"]
 ```
 
 ---

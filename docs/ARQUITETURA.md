@@ -616,7 +616,7 @@ Decisões (issue #39):
 .
 ├── .github/
 │   ├── workflows/ci.yml            # lint, typecheck, testes, build, e2e, imagem Docker
-│   ├── workflows/release.yml       # tag vX.Y.Z → GitHub Release
+│   ├── workflows/release.yml       # merge na master → tag, GitHub Release e volta para a develop
 │   ├── dependabot.yml              # npm + actions, semanal, PRs para develop
 │   └── pull_request_template.md
 ├── assets/                         # logo.svg (fonte dos ícones) e icon.svg
@@ -625,7 +625,7 @@ Decisões (issue #39):
 ├── data/                           # concurso.db local (gitignored)
 ├── e2e/                            # testes Playwright
 ├── public/icons/                   # ícones PNG do PWA (gerados por `pnpm icones`)
-├── scripts/                        # migrate, seed, backup, mcp (stdio), gerar-icones, env
+├── scripts/                        # migrate, seed, backup, mcp (stdio), gerar-icones, release, env
 ├── src/
 │   ├── app/                        # rotas: (app)/ com navegação, admin/, login/, api/, compartilhado/ (#129), manifest.ts; (esqueleto)/ = páginas com o loading.tsx genérico (#110)
 │   ├── components/
@@ -845,18 +845,26 @@ jobs:
   docker: (needs: check) docker build + smoke test: sem login o container sai com código 1;
           com APP_PASSWORD responde /api/health e /api/versao (com o commit do build arg
           GIT_COMMIT_SHA) e recusa /api/export e /api/mcp sem credencial (401)
-  branch-policy: em PRs para master, falha se head ≠ release/* ou hotfix/*
+  branch-policy: em PRs para master, falha se head ≠ release/* ou hotfix/*, se a versão do
+          package.json for inválida, já tiver tag ou divergir de release/X.Y.Z, ou se a seção
+          dela no CHANGELOG.md faltar ou estiver vazia (`scripts/release.ts`)
 ```
-- **Proteção de branches**: `master` e `develop` exigem PR + CI verde; sem push direto.
-- `release.yml`: em push de tag `v*.*.*` → cria GitHub Release com as notas da seção da versão no
-  `CHANGELOG.md` (`v0.*` como pre-release). Não publica imagem Docker: ela é gerada a partir do
+- **Proteção de branches** (rulesets do GitHub): `master` exige PR com merge commit e CI verde;
+  `develop` só bloqueia force-push e exclusão, para o `release.yml` conseguir atualizá-la. Por
+  convenção, o resto também entra na `develop` por PR.
+- `release.yml`: em push na `master` → cria a tag anotada `vX.Y.Z` (versão do `package.json`) e a
+  GitHub Release com as notas da seção da versão no `CHANGELOG.md`; depois leva a `master` para a
+  `develop` (fast-forward quando possível; em merge novo, dispara o CI, que o push com
+  `GITHUB_TOKEN` não dispara). Conflito na volta falha o job. As etapas são idempotentes: após uma
+  falha, basta reexecutar. Não publica imagem Docker: ela é gerada a partir do
   `Dockerfile` por quem fizer o deploy.
 - Dependabot semanal (npm + actions) com PRs para `develop`.
 
 ### 8.3 Versionamento semântico
 - `0.x` durante a construção do MVP; **`v1.0.0` = MVP completo**.
 - Versão bumpada em `package.json` na branch `release/X.Y.Z`; `CHANGELOG.md` no formato
-  *Keep a Changelog*; PR para `master` → tag `vX.Y.Z` → PR da mesma `release/*` de volta para `develop`.
+  *Keep a Changelog*; PR para `master` com merge commit → tag, release e volta para a
+  `develop` automáticas (`release.yml`).
 - `hotfix/*` incrementa PATCH. Mensagens de commit no estilo *Conventional Commits* (recomendado,
   não obrigatório por ferramenta).
 - Mudança de schema = nova migração Drizzle; o JSON de export carrega `schemaVersion` (é ele que

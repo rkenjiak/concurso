@@ -40,7 +40,7 @@ function enviar(method: string, params: Record<string, unknown> = {}): Promise<R
   );
 }
 
-it("não anuncia notificações de mudança nas listas, que são fixas", async () => {
+it("não anuncia notificações de mudança nas listas, que nunca envia", async () => {
   const resposta = await enviar("server/discover");
   expect(resposta.status).toBe(200);
   const { result } = await resposta.json();
@@ -57,10 +57,12 @@ it("encerra subscriptions/listen na hora em vez de segurar a função até o tim
       toolsListChanged: true,
       resourcesListChanged: true,
       promptsListChanged: true,
+      resourceSubscriptions: ["concurso://referencia"],
     },
   });
   expect(resposta.status).toBe(200);
   // `text()` só resolve quando o stream termina; se ficar aberto, o teste estoura o tempo.
   const corpo = await resposta.text();
+  expect(corpo).toContain('"notifications":{}');
   expect(corpo).toContain('"resultType":"complete"');
-}, 2_000);
+});

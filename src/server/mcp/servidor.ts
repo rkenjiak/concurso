@@ -100,8 +100,8 @@ export function criarServidorMcp({ db, usuarioId, aoAlterar }: OpcoesServidorMcp
     { name: "concurso", title: "Concursos", version: versao },
     {
       instructions: INSTRUCOES,
-      // Listas fixas: com `listChanged` (padrão do SDK), o cliente abre um `subscriptions/listen` que
-      // nunca recebe nada e segura a função até o timeout da Vercel (#152).
+      // O servidor não avisa mudanças nas listas. Com `listChanged` (padrão do SDK), o cliente abre
+      // um `subscriptions/listen` que nunca recebe nada e segura a função até o timeout (#152).
       capabilities: {
         tools: { listChanged: false },
         resources: { listChanged: false },
